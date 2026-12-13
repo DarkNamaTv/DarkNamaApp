@@ -113,6 +113,10 @@ jobs:
 
       - name: Build APK
         shell: bash
+        env:
+          # Optional: enable "Sign in with Google" for the launcher profile.
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           # Preserve Gradle's exit code while surfacing compiler errors as check
           # annotations. Raw job logs are not always available to PR reviewers.
