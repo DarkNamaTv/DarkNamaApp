@@ -124,7 +124,7 @@ fun SeriesScreen(
                     onGenreSelected = viewModel::selectGenre,
                     onFilterTypeSelected = viewModel::selectFilterType,
                     sortFocusRequester = sortFocus,
-                    headerFocusRequester = if (TV_PIN_HEADER) headerFocus else null)
+                    headerFocusRequester = if (TV_SHOW_HEADER) headerFocus else null)
             },
             card = { entry -> SeriesItem(entry, onClick = {
                 StorageUtils.saveSeriesToFile(context, entry)

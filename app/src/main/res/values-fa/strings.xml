@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DarkNama</string>
+    <string name="app_name">Liquid</string>
     <string name="create_playlist">ساخت فهرست پخش</string>
     <string name="delete_all_favorites">حذف همهٔ علاقه‌مندی‌ها</string>
     <string name="playlist_name_hint">نام فهرست پخش</string>
@@ -121,7 +121,7 @@
     <string name="about_english_font_files">نام دقیق فایل‌های انگلیسی اختیاری در res/font: inter_regular.ttf, inter_medium.ttf, inter_semibold.ttf, inter_bold.ttf; poppins_regular.ttf, poppins_medium.ttf, poppins_semibold.ttf, poppins_bold.ttf; montserrat_regular.ttf, montserrat_medium.ttf, montserrat_semibold.ttf, montserrat_bold.ttf; nunito_regular.ttf, nunito_medium.ttf, nunito_semibold.ttf, nunito_bold.ttf; lato_regular.ttf, lato_medium.ttf, lato_semibold.ttf, lato_bold.ttf.</string>
     <string name="font_preview">پیش‌نمایش</string>
     <string name="font_preview_fa">دارک‌نما - تماشای فیلم و سریال</string>
-    <string name="font_preview_en">DarkNama — watch movies &amp; series</string>
+    <string name="font_preview_en">Liquid — watch movies &amp; series</string>
     <string name="font_persian_section">فارسی / Persian</string>
     <string name="font_english_section">انگلیسی / English</string>
     <string name="font_active_language">زبان کنونی برنامه: %1$s</string>
@@ -373,8 +373,20 @@
     <string name="notifications_update">به‌روزرسانی موجود است: نسخه %s</string>
     <string name="notifications_view">مشاهده به‌روزرسانی</string>
     <string name="profile_title">پروفایل</string>
-    <string name="profile_hint">دارکناما حساب آنلاین ندارد. نام شما فقط روی همین تلویزیون ذخیره می‌شود و در خوش‌آمدگویی استفاده می‌شود.</string>
+    <string name="profile_hint">با گوگل وارد شوید تا نام و عکس گوگل شما نمایش داده شود، یا فقط یک نام تعیین کنید. چیزی آنلاین ذخیره نمی‌شود.</string>
     <string name="profile_name_label">نام شما</string>
     <string name="home_continue_watching">ادامه تماشا</string>
     <string name="home_minutes_left">%d دقیقه مانده</string>
+    <string name="profile_google_signin">ورود با گوگل</string>
+    <string name="profile_google_signout">خروج</string>
+    <string name="profile_google_code_hint">در گوشی یا رایانه خود %1$s را باز کنید و این کد را وارد کنید:</string>
+    <string name="profile_google_waiting">در انتظار تأیید…</string>
+    <string name="profile_google_failed">ورود کامل نشد. دوباره تلاش کنید.</string>
+    <string name="profile_google_not_configured">ورود با گوگل هنوز در این نسخه راه‌اندازی نشده است.</string>
+    <string name="settings_weather_title">مکان آب‌وهوا</string>
+    <string name="settings_weather_auto">خودکار (از روی آدرس اینترنت)</string>
+    <string name="weather_search_hint">جست‌وجوی شهر</string>
+    <string name="weather_search">جست‌وجو</string>
+    <string name="weather_no_results">شهری پیدا نشد</string>
+    <string name="weather_use_auto">استفاده از مکان خودکار</string>
 </resources>

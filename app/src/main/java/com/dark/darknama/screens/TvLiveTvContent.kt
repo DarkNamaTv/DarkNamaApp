@@ -109,7 +109,7 @@ internal fun TvLiveTvContent(
                     item(key = "mode-favorites") {
                         FilterChip(selected = viewModel.browseMode == TvBrowseMode.FAVORITES,
                             onClick = viewModel::selectFavorites,
-                            modifier = Modifier.focusProperties { if (TV_PIN_HEADER) up = headerFocus }
+                            modifier = Modifier.focusProperties { if (TV_SHOW_HEADER) up = headerFocus }
                                 .tvFocusItem("tv-favorites")
                                 .tvBringIntoViewOnFocus()
                                 .tvFocusBorder(RoundedCornerShape(16.dp)),
@@ -120,7 +120,7 @@ internal fun TvLiveTvContent(
                     item(key = "mode-persian") {
                         FilterChip(selected = viewModel.browseMode == TvBrowseMode.PERSIAN,
                             onClick = viewModel::selectPersianDefault,
-                            modifier = Modifier.focusProperties { if (TV_PIN_HEADER) up = headerFocus }
+                            modifier = Modifier.focusProperties { if (TV_SHOW_HEADER) up = headerFocus }
                                 .tvFocusItem("tv-persian")
                                 .tvBringIntoViewOnFocus()
                                 .tvFocusBorder(RoundedCornerShape(16.dp)),
@@ -129,7 +129,7 @@ internal fun TvLiveTvContent(
                     item(key = "mode-country") {
                         FilterChip(selected = viewModel.browseMode == TvBrowseMode.COUNTRY,
                             onClick = onCountryPicker,
-                            modifier = Modifier.focusProperties { if (TV_PIN_HEADER) up = headerFocus }
+                            modifier = Modifier.focusProperties { if (TV_SHOW_HEADER) up = headerFocus }
                                 .tvFocusItem("tv-country")
                                 .tvBringIntoViewOnFocus()
                                 .tvFocusBorder(RoundedCornerShape(16.dp)),
@@ -144,7 +144,7 @@ internal fun TvLiveTvContent(
                     item(key = "mode-category") {
                         FilterChip(selected = viewModel.browseMode == TvBrowseMode.CATEGORY,
                             onClick = onCategoryPicker,
-                            modifier = Modifier.focusProperties { if (TV_PIN_HEADER) up = headerFocus }
+                            modifier = Modifier.focusProperties { if (TV_SHOW_HEADER) up = headerFocus }
                                 .tvFocusItem("tv-category")
                                 .tvBringIntoViewOnFocus()
                                 .tvFocusBorder(RoundedCornerShape(16.dp)),

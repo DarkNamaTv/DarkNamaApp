@@ -226,7 +226,7 @@ internal fun TvFavoritesContent(
                 TvFavoritesHeaderAndTabs(
                     navController, selectedGroup, favorites.isNotEmpty(), showHistory,
                     favoritesTab, historyTab, downTarget,
-                    onTabSelected, onCreateGroup, onDeleteAll, if (TV_PIN_HEADER) headerFocus else null
+                    onTabSelected, onCreateGroup, onDeleteAll, if (TV_SHOW_HEADER) headerFocus else null
                 )
             },
             tvTabFocus = historyTab,
@@ -244,7 +244,7 @@ internal fun TvFavoritesContent(
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.tvResetGridRowOnFocus()) {
                     TvFavoritesHeader(navController, selectedGroup, favorites.isNotEmpty(),
-                        showHistory = false, onCreateGroup, onDeleteAll, if (TV_PIN_HEADER) headerFocus else null)
+                        showHistory = false, onCreateGroup, onDeleteAll, if (TV_SHOW_HEADER) headerFocus else null)
                 }
             }
             item(key = "tabs", span = { GridItemSpan(maxLineSpan) }) {

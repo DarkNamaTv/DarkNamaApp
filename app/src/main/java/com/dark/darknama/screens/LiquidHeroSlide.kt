@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.runtime.remember
 import com.dark.darknama.R
 import com.dark.darknama.data.model.HomeSlide
 import com.dark.darknama.ui.theme.glassBorder
@@ -83,8 +85,13 @@ fun LiquidHeroSlide(
     Box(modifier) {
         Box(Modifier.matchParentSize().clip(panel).glassBorder(panel)
             .background(Color.Black.copy(alpha = 0.30f))) {
-            AsyncImage(model = slide.backdrop, contentDescription = null,
-                contentScale = ContentScale.Crop, alpha = 0.85f,
+            // Blurred on purpose: the artwork is decoded at a tiny size and smoothly scaled up, which
+            // looks like a heavy blur but costs almost nothing (a real blur filter is too slow on TV chips).
+            val blurredBackdrop = remember(slide.backdrop) {
+                ImageRequest.Builder(context).data(slide.backdrop).size(176, 99).crossfade(false).build()
+            }
+            AsyncImage(model = blurredBackdrop, contentDescription = null,
+                contentScale = ContentScale.Crop, alpha = 0.9f, filterQuality = FilterQuality.Medium,
                 modifier = Modifier.matchParentSize())
             // One overlay: dark on the left for text, opening up on the right, darker at the foot.
             Box(Modifier.matchParentSize().drawBehind {

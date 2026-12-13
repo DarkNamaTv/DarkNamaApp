@@ -1,6 +1,9 @@
 package com.dark.darknama.utils
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -26,7 +29,16 @@ data class WeatherInfo(val temperature: Int, val code: Int, val isDay: Boolean, 
  * public IP address (ipwho.is) and the conditions from Open-Meteo. Both are cached, so the
  * network is touched at most every 30 minutes (and the location once a day).
  */
+data class CityResult(val name: String, val region: String?, val country: String?, val latitude: Float, val longitude: Float) {
+    val label: String get() = listOfNotNull(name, region?.takeIf { it.isNotBlank() && it != name },
+        country?.takeIf { it.isNotBlank() }).joinToString(", ")
+}
+
 object WeatherRepository {
+    /** Bumped when the location setting changes so the weather card reloads. */
+    var changes by mutableIntStateOf(0)
+        private set
+
     private const val PREFS = "launcher_weather"
     private const val WEATHER_TTL_MS = 30 * 60 * 1000L
     private const val LOCATION_TTL_MS = 24 * 60 * 60 * 1000L
@@ -52,7 +64,12 @@ object WeatherRepository {
         var lat = p.getFloat("lat", Float.NaN)
         var lon = p.getFloat("lon", Float.NaN)
         var city = p.getString("city", null)
-        if (lat.isNaN() || lon.isNaN() || now - p.getLong("location_at", 0L) > LOCATION_TTL_MS) {
+        val manual = p.getString("manual_city", null)
+        if (manual != null) {
+            lat = p.getFloat("manual_lat", Float.NaN)
+            lon = p.getFloat("manual_lon", Float.NaN)
+            city = manual
+        } else if (lat.isNaN() || lon.isNaN() || now - p.getLong("location_at", 0L) > LOCATION_TTL_MS) {
             val found = locate()
             if (found != null) {
                 lat = found.first; lon = found.second; city = found.third
@@ -77,6 +94,45 @@ object WeatherRepository {
             info
         } catch (_: Exception) {
             cached(context)
+        }
+    }
+
+    /** The city chosen in Settings, or null while the location is automatic. */
+    fun manualCity(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("manual_city", null)
+
+    fun setManualCity(context: Context, city: CityResult) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("manual_city", city.name)
+            .putFloat("manual_lat", city.latitude).putFloat("manual_lon", city.longitude)
+            .putLong("weather_at", 0L).apply()
+        changes++
+    }
+
+    fun useAutomaticLocation(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("manual_city").remove("manual_lat").remove("manual_lon")
+            .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
+        changes++
+    }
+
+    /** City search for the Settings picker (Open-Meteo geocoding, no key). Blocking: call off the main thread. */
+    fun searchCities(query: String): List<CityResult> {
+        if (query.isBlank()) return emptyList()
+        val language = java.util.Locale.getDefault().language.ifBlank { "en" }
+        val url = "https://geocoding-api.open-meteo.com/v1/search?name=" +
+            java.net.URLEncoder.encode(query.trim(), "UTF-8") + "&count=8&language=$language&format=json"
+        val body = get(url) ?: return emptyList()
+        return try {
+            val results = JSONObject(body).optJSONArray("results") ?: return emptyList()
+            (0 until results.length()).map { i ->
+                val o = results.getJSONObject(i)
+                CityResult(o.getString("name"), o.optString("admin1").ifBlank { null },
+                    o.optString("country").ifBlank { null },
+                    o.getDouble("latitude").toFloat(), o.getDouble("longitude").toFloat())
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

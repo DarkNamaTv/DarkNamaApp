@@ -106,7 +106,7 @@ fun AboutScreen(navController: NavController?) {
             
             // App Name
             Text(
-                text = "DarkNama",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -126,13 +126,6 @@ fun AboutScreen(navController: NavController?) {
             )
             
             Spacer(modifier = Modifier.height(32.dp))
-            
-            // Developer Info
-            Text(
-                text = "ÐΛɌ₭ᑎΞ𐒡𐒡",
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
             
             Spacer(modifier = Modifier.height(24.dp))
             

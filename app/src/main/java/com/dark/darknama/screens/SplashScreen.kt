@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import androidx.compose.ui.res.stringResource
 import com.dark.darknama.R
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.components.tvFocusBorder
@@ -100,20 +101,11 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(32.dp))
             
             Text(
-                text = "DarkNama",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 fontSize = 32.sp,
                 color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Text(
-                text = "ÐΛɌ₭ᑎΞ𐒡𐒡",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
         }

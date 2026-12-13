@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Cloud
+import com.dark.darknama.utils.WeatherRepository
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatColorFill
@@ -107,6 +109,7 @@ fun SettingsScreen(
     val fontSettings = remember(refreshKey) { StorageUtils.loadFontSettings(context) }
 
     var showResetDialog by remember { mutableStateOf(false) }
+    var showWeatherCity by remember { mutableStateOf(false) }
     var showClearWatchedEpisodesDialog by remember { mutableStateOf(false) }
 
     // Reset all settings to defaults
@@ -255,6 +258,19 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        // ---------- Weather card location ----------
+        item(key = "settings-weather") {
+            SettingsNavigationCard(
+                icon = Icons.Default.Cloud,
+                title = stringResource(R.string.settings_weather_title),
+                summary = WeatherRepository.manualCity(context)
+                    ?: stringResource(R.string.settings_weather_auto),
+                onClick = { showWeatherCity = true },
+                modifier = Modifier.tvFocusItem("settings-weather")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         // ---------- Player & subtitle settings -> own page ----------
         item(key = "settings-player") {
             SettingsNavigationCard(
@@ -370,6 +386,8 @@ fun SettingsScreen(
     }
 
     // ---------- Dialogs ----------
+    if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
+
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },

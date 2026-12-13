@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -55,6 +58,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import com.dark.darknama.utils.GoogleAuth
+import com.dark.darknama.utils.GoogleDeviceCode
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -83,7 +94,9 @@ import java.util.Locale
 @Composable
 fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     val context = LocalContext.current
-    var profileName by remember { mutableStateOf(ProfileStore.name(context)) }
+    var profileTick by remember { mutableIntStateOf(0) }
+    val greetingName = remember(profileTick) { ProfileStore.greetingName(context) }
+    val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
     var showProfile by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     var focusedLabel by remember { mutableStateOf<String?>(null) }
@@ -116,60 +129,56 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ProfileButton(profileName, stringResource(R.string.profile_title), track(stringResource(R.string.profile_title))) {
-            showProfile = true
-        }
+        val profileLabel = stringResource(R.string.profile_title)
+        ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
         Spacer(Modifier.width(14.dp))
-        Column {
-            Text((greeting + if (profileName.isNotBlank()) ", $profileName" else "")
+        Column(Modifier.weight(1f)) {
+            Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
                 .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
                 fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(time, color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Light)
+            // Clock, date, weather and the shortcuts share one row, so they sit on the same centre line.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium)
-                    Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                        fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
                 }
-                Spacer(Modifier.width(18.dp))
+                Spacer(Modifier.width(16.dp))
                 WeatherChip()
+                Spacer(Modifier.weight(1f))
+                Box {
+                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val movies = stringResource(R.string.movies)
+                        val series = stringResource(R.string.series)
+                        val live = stringResource(R.string.live_tv)
+                        val search = stringResource(R.string.search)
+                        val favorites = stringResource(R.string.favorites)
+                        val apps = stringResource(R.string.home_all_apps)
+                        val notifications = stringResource(R.string.notifications_title)
+                        val settings = stringResource(R.string.settings)
+                        MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
+                        MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
+                        MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
+                        MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
+                        MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
+                        Spacer(Modifier.width(6.dp))
+                        MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
+                        MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                            track(notifications), badge = updateState.release != null) { showNotifications = true }
+                        MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                    }
+                    // The focused shortcut's name hangs under the icons without moving them.
+                    Text(focusedLabel ?: "", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                        maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 18.dp, x = (-4).dp))
+                }
             }
-        }
-        Spacer(Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                val movies = stringResource(R.string.movies)
-                val series = stringResource(R.string.series)
-                val live = stringResource(R.string.live_tv)
-                val search = stringResource(R.string.search)
-                val favorites = stringResource(R.string.favorites)
-                val apps = stringResource(R.string.home_all_apps)
-                val notifications = stringResource(R.string.notifications_title)
-                val settings = stringResource(R.string.settings)
-                MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
-                MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
-                MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
-                MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
-                MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
-                Spacer(Modifier.width(8.dp))
-                MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
-                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
-                    track(notifications), badge = updateState.release != null) { showNotifications = true }
-                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
-            }
-            // The focused shortcut's name appears under the icons, so the icons themselves stay minimal.
-            Text(focusedLabel ?: " ", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
-                maxLines = 1, modifier = Modifier.padding(top = 2.dp, end = 6.dp).height(16.dp))
         }
     }
 
     if (showProfile) {
-        ProfileDialog(profileName, onSave = { name ->
-            ProfileStore.save(context, name)
-            profileName = ProfileStore.name(context)
-            showProfile = false
-        }, onDismiss = { showProfile = false })
+        ProfileDialog(onChanged = { profileTick++ }, onDismiss = { showProfile = false })
     }
     if (showNotifications) {
         NotificationsDialog(
@@ -192,7 +201,7 @@ private fun MinimalIconButton(
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { onFocus(focused) }
     Box(
-        modifier = Modifier.tvFocusItem(focusKey).size(44.dp)
+        modifier = Modifier.tvFocusItem(focusKey).size(40.dp)
             .goldFocus(focused, CircleShape)
             .clip(CircleShape)
             .background(if (focused) Color.White.copy(alpha = 0.14f) else Color.Transparent)
@@ -200,16 +209,16 @@ private fun MinimalIconButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = label, tint = Color.White.copy(alpha = if (focused) 1f else 0.85f),
-            modifier = Modifier.size(24.dp))
+            modifier = Modifier.size(22.dp))
         if (badge) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(9.dp)
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp).size(9.dp)
                 .clip(CircleShape).background(Color(0xFFFF5A36)))
         }
     }
 }
 
 @Composable
-private fun ProfileButton(name: String, label: String, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
+private fun ProfileButton(name: String, picture: String, label: String, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { onFocus(focused) }
@@ -223,7 +232,10 @@ private fun ProfileButton(name: String, label: String, onFocus: (Boolean) -> Uni
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (name.isNotBlank()) {
+        if (picture.isNotBlank()) {
+            AsyncImage(model = picture, contentDescription = label, contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize())
+        } else if (name.isNotBlank()) {
             Text(name.first().uppercase(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         } else {
             Icon(Icons.Default.Person, contentDescription = label, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -234,7 +246,7 @@ private fun ProfileButton(name: String, label: String, onFocus: (Boolean) -> Uni
 @Composable
 private fun WeatherChip() {
     val context = LocalContext.current
-    val weather by produceState<WeatherInfo?>(WeatherRepository.cached(context)) {
+    val weather by produceState<WeatherInfo?>(WeatherRepository.cached(context), WeatherRepository.changes) {
         while (true) {
             val fresh = withContext(Dispatchers.IO) { WeatherRepository.refresh(context) }
             if (fresh != null) value = fresh
@@ -253,7 +265,7 @@ private fun WeatherChip() {
             Text("${info.temperature}°", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             info.city?.let {
                 Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.width(84.dp))
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.width(72.dp))
             }
         }
     }
@@ -292,26 +304,104 @@ private fun NotificationsDialog(updateVersion: String?, onOpenUpdate: () -> Unit
 }
 
 @Composable
-private fun ProfileDialog(name: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(name) }
+private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    val signedIn = remember(tick) { ProfileStore.isGoogleSignedIn(context) }
+    val googleName = remember(tick) { ProfileStore.googleName(context) }
+    val googleEmail = remember(tick) { ProfileStore.googleEmail(context) }
+    val googlePicture = remember(tick) { ProfileStore.googlePicture(context) }
+    var name by remember { mutableStateOf(ProfileStore.localName(context)) }
+    var code by remember { mutableStateOf<GoogleDeviceCode?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun startSignIn() {
+        job = scope.launch {
+            message = null
+            try {
+                val deviceCode = GoogleAuth.requestCode()
+                code = deviceCode
+                val profile = GoogleAuth.awaitProfile(deviceCode)
+                if (profile != null) {
+                    ProfileStore.saveGoogle(context, profile)
+                    onChanged()
+                    tick++
+                } else {
+                    message = context.getString(R.string.profile_google_failed)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = e.message ?: context.getString(R.string.profile_google_failed)
+            } finally {
+                code = null
+            }
+        }
+    }
+
     GlassDialog(onDismiss) {
         Text(stringResource(R.string.profile_title), color = Color.White, fontSize = 24.sp,
             fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.profile_hint), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-        OutlinedTextField(
-            value = text, onValueChange = { text = it.take(24) }, singleLine = true,
-            label = { Text(stringResource(R.string.profile_name_label)) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
-                focusedLabelColor = Color.White, unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
-                cursorColor = Color.White),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { onSave(text) }) { Text(stringResource(R.string.save)) }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        val pending = code
+        if (signedIn) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f))) {
+                    if (googlePicture.isNotBlank()) {
+                        AsyncImage(model = googlePicture, contentDescription = googleName,
+                            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(googleName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = {
+                    ProfileStore.signOutGoogle(context)
+                    onChanged()
+                    tick++
+                }) { Text(stringResource(R.string.profile_google_signout)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+            }
+        } else if (pending != null) {
+            Text(stringResource(R.string.profile_google_code_hint, pending.verificationUrl),
+                color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+            Text(pending.userCode, color = MaterialTheme.colorScheme.primary, fontSize = 34.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 4.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.profile_google_waiting), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+            TextButton(onClick = { job?.cancel(); code = null }) { Text(stringResource(R.string.cancel)) }
+        } else {
+            Text(stringResource(R.string.profile_hint), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+            if (GoogleAuth.isConfigured) {
+                Button(onClick = { startSignIn() }) { Text(stringResource(R.string.profile_google_signin)) }
+            } else {
+                Text(stringResource(R.string.profile_google_not_configured), color = Color(0xFFFFB46B), fontSize = 13.sp)
+            }
+            message?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp) }
+            OutlinedTextField(
+                value = name, onValueChange = { name = it.take(24) }, singleLine = true,
+                label = { Text(stringResource(R.string.profile_name_label)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
+                    focusedLabelColor = Color.White, unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
+                    cursorColor = Color.White),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = {
+                    ProfileStore.saveLocalName(context, name)
+                    onChanged()
+                    onDismiss()
+                }) { Text(stringResource(R.string.save)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
         }
     }
 }

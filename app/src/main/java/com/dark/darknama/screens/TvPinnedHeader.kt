@@ -17,8 +17,15 @@ import com.dark.darknama.ui.theme.VisualStyle
 /** Set false to make the header the first scrolling grid item instead. */
 internal const val TV_PIN_HEADER = true
 
+/**
+ * The launcher has no section header bar on TV (title, logo, refresh, settings): navigation is
+ * the Home screen's shortcut row. Keep false; focus links to the old header are skipped.
+ */
+internal const val TV_SHOW_HEADER = false
+
 @Composable
 internal fun TvPinnedHeader(content: @Composable () -> Unit) {
+    if (!TV_SHOW_HEADER) return
     val tracker = LocalTvGridRowTracker.current
     val colors = MaterialTheme.colorScheme
     val background = if (LocalVisualStyle.current == VisualStyle.DEFAULT) colors.background
