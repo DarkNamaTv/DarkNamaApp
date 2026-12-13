@@ -1,5 +1,13 @@
 package com.dark.darknama.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings as SystemSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.dark.darknama.utils.SmartTubeChannels
+import com.dark.darknama.utils.SmartTubeRow
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -117,6 +125,13 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val subscriptionVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
         value = if (signedInYouTube) YouTubeFeed.subscriptions(context) else emptyList()
     }
+    // SmartTube's own suggestions, read from the TV's home-screen channels.
+    val smartTubeInstalled = remember(resumes) { YouTubeFeed.smartTubePackage(context) != null }
+    var listingsAllowed by remember(resumes) { mutableStateOf(SmartTubeChannels.hasPermission(context)) }
+    val askForListings = rememberListingsPermissionRequest { listingsAllowed = it }
+    val smartTubeRows by produceState(emptyList<SmartTubeRow>(), resumes, listingsAllowed) {
+        value = SmartTubeChannels.load(context)
+    }
     // Unfinished titles, most recent first; reloaded after returning from the player.
     val history = remember(resumes) {
         StorageUtils.loadPlaybackHistory(context).filterNot { it.isFinished }
@@ -133,18 +148,43 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
             if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
             if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
-            item(key = "home-yt-recent") {
-                VideoRow(stringResource(R.string.home_yt_recent), "recent", recentVideos) { OpenSmartTubeTile() }
-            }
-            if (signedInYouTube) {
-                if (suggestedVideos.isNotEmpty()) item(key = "home-yt-suggested") {
-                    VideoRow(stringResource(R.string.home_yt_suggested), "suggested", suggestedVideos)
-                }
-                if (subscriptionVideos.isNotEmpty()) item(key = "home-yt-subs") {
-                    VideoRow(stringResource(R.string.home_yt_subscriptions), "subs", subscriptionVideos)
+            if (smartTubeRows.isNotEmpty()) {
+                items(smartTubeRows, key = { "home-st-${it.channelId}" }) { row ->
+                    val first = row.channelId == smartTubeRows.first().channelId
+                    VideoRow(
+                        title = stringResource(R.string.home_smarttube_row, row.title),
+                        rowKey = "st-${row.channelId}",
+                        videos = row.videos,
+                        leading = if (first) ({ OpenSmartTubeTile(smartTubeInstalled) }) else null,
+                        onOpen = { SmartTubeChannels.open(context, it) }
+                    )
                 }
             } else {
-                item(key = "home-yt-connect") { ConnectYouTubeRow() }
+                item(key = "home-yt-recent") {
+                    VideoRow(stringResource(R.string.home_yt_recent), "recent", recentVideos,
+                        leading = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                OpenSmartTubeTile(smartTubeInstalled)
+                                if (smartTubeInstalled && !listingsAllowed) {
+                                    SmartTubeHintTile(stringResource(R.string.home_smarttube_allow), askForListings)
+                                } else if (smartTubeInstalled) {
+                                    SmartTubeHintTile(stringResource(R.string.home_smarttube_empty)) {
+                                        YouTubeFeed.openSmartTube(context)
+                                    }
+                                }
+                            }
+                        })
+                }
+                if (signedInYouTube) {
+                    if (suggestedVideos.isNotEmpty()) item(key = "home-yt-suggested") {
+                        VideoRow(stringResource(R.string.home_yt_suggested), "suggested", suggestedVideos)
+                    }
+                    if (subscriptionVideos.isNotEmpty()) item(key = "home-yt-subs") {
+                        VideoRow(stringResource(R.string.home_yt_subscriptions), "subs", subscriptionVideos)
+                    }
+                } else {
+                    item(key = "home-yt-connect") { ConnectYouTubeRow() }
+                }
             }
             item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
         }
@@ -258,7 +298,8 @@ private fun VideoRow(
     title: String,
     rowKey: String,
     videos: List<YouTubeVideo>,
-    leading: (@Composable () -> Unit)? = null
+    leading: (@Composable () -> Unit)? = null,
+    onOpen: ((YouTubeVideo) -> Unit)? = null
 ) {
     val context = LocalContext.current
     Column {
@@ -269,7 +310,9 @@ private fun VideoRow(
         ) {
             if (leading != null) item(key = "lead") { leading() }
             items(videos, key = { it.id }) { video ->
-                VideoCard(video, "home-yt-$rowKey-${video.id}") { YouTubeFeed.open(context, video) }
+                VideoCard(video, "home-yt-$rowKey-${video.id}") {
+                    if (onOpen != null) onOpen(video) else YouTubeFeed.open(context, video)
+                }
             }
         }
     }
@@ -312,11 +355,10 @@ private fun VideoCard(video: YouTubeVideo, focusKey: String, onClick: () -> Unit
 
 /** First tile of the YouTube row: jump straight into SmartTube. */
 @Composable
-private fun OpenSmartTubeTile() {
+private fun OpenSmartTubeTile(installed: Boolean) {
     val context = LocalContext.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val installed = remember { YouTubeFeed.smartTubePackage(context) != null }
     val frame = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier.tvFocusItem("home-yt-open").width(240.dp).aspectRatio(16f / 9f)
@@ -331,6 +373,49 @@ private fun OpenSmartTubeTile() {
         Spacer(Modifier.height(8.dp))
         Text(stringResource(if (installed) R.string.home_open_smarttube else R.string.smarttube_missing),
             color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** A text tile next to "Open SmartTube": explains or unlocks SmartTube's suggestions. */
+@Composable
+private fun SmartTubeHintTile(text: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val frame = RoundedCornerShape(20.dp)
+    Box(
+        modifier = Modifier.tvFocusItem("home-st-hint").width(240.dp).aspectRatio(16f / 9f)
+            .goldFocus(focused, frame, scaleOnFocus = true)
+            .clip(frame).background(Color.White.copy(alpha = 0.10f)).border(1.2.dp, cardRim, frame)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Asks for the permission to read TV channels. When Android refuses without showing a dialog
+ * (denied before), opens this app's settings page so it can be allowed there.
+ */
+@Composable
+private fun rememberListingsPermissionRequest(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    var askedAt by remember { mutableStateOf(0L) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onResult(granted)
+        if (!granted && SystemClock.elapsedRealtime() - askedAt < 400L) {
+            Toast.makeText(context, R.string.home_smarttube_allow_manually, Toast.LENGTH_LONG).show()
+            try {
+                context.startActivity(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)))
+            } catch (_: Exception) {
+            }
+        }
+    }
+    return {
+        askedAt = SystemClock.elapsedRealtime()
+        launcher.launch(SmartTubeChannels.PERMISSION)
     }
 }
 

@@ -258,7 +258,10 @@ fun MainScreen(
     }
     BackHandler(enabled = isTv && !showExitDialog && !updateState.showDialog &&
         entryId != null && currentRoute != AppScreens.Splash.route &&
-        navController.previousBackStackEntry == null) { showExitDialog = true }
+        navController.previousBackStackEntry == null) {
+        // A home screen has nothing to go back to, so Back does nothing there.
+        if (!com.dark.darknama.utils.HomeAppControl.actsAsHome(context)) showExitDialog = true
+    }
     BackHandler(enabled = isTv && showExitDialog) { showExitDialog = false }
     LaunchedEffect(showExitDialog) {
         if (showExitDialog) exitDialogOpened = true

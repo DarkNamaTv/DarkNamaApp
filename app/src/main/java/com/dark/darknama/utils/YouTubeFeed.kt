@@ -23,24 +23,30 @@ data class YouTubeVideo(
     val channel: String,
     val thumbnail: String,
     val publishedAt: String = "",
-    val description: String = ""
+    val description: String = "",
+    /** Set for videos from a SmartTube channel: the link and app that play it. */
+    val intentUri: String = "",
+    val packageName: String = ""
 )
 
 /**
  * YouTube suggestions through Google's official YouTube Data API, using the Google account you
- * signed in with (read-only). Android does not let one app read another's content, so SmartTube's
- * own history and home rows are out of reach; this row shows the same kinds of things instead
- * (what's popular, new uploads from your subscriptions, what you opened from here) and plays
- * every video in SmartTube.
+ * signed in with (read-only). These rows are the fallback: when SmartTube's own home channels are
+ * readable (see [SmartTubeChannels]) the Home screen shows those instead. Every video plays in
+ * SmartTube.
  */
 object YouTubeFeed {
     private const val API = "https://www.googleapis.com/youtube/v3"
     private const val PREFS = "launcher_youtube"
     private const val CACHE_MS = 20 * 60 * 1000L
 
-    private val SMARTTUBE_PACKAGES = listOf(
-        "com.teamsmart.videomanager.tv",   // SmartTube stable
-        "com.liskovsoft.smarttubetv.beta"  // SmartTube beta
+    /** Most preferred first. The manifest lists the same names. */
+    internal val SMARTTUBE_PACKAGES = listOf(
+        "org.smarttube.stable",            // current stable
+        "org.smarttube.beta",              // current beta
+        "app.smarttube.fdroid",            // F-Droid build
+        "com.teamsmart.videomanager.tv",   // older stable
+        "com.liskovsoft.smarttubetv.beta"  // older beta
     )
 
     private val client = OkHttpClient.Builder()

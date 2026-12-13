@@ -10,16 +10,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps your preferences in your own Google Drive, in this app's hidden "app data" folder (no
- * visible file, no other app can read it). Sign in on any TV and your look comes with you.
+ * Keeps your preferences in your own Google Drive, as one small file named "liquid-settings.json".
+ * The "drive.file" permission only reaches files this app created, never the rest of your Drive.
+ * Sign in on any TV and your look comes with you.
  * What syncs: theme, colors, glass and blur levels, wallpaper source, profile name, weather
  * city and slider source. Never synced: the wallpaper image itself, history and tokens.
  */
@@ -92,14 +95,20 @@ object CloudSync {
     }
 
     private fun findFileId(token: String): String? {
-        val url = "$DRIVE?spaces=appDataFolder&q=name%3D%27$FILE_NAME%27&fields=files(id)"
-        val body = request(Request.Builder().url(url).header("Authorization", "Bearer $token").build()) ?: return null
+        val url = DRIVE.toHttpUrl().newBuilder()
+            .addQueryParameter("q", "name = '$FILE_NAME' and trashed = false")
+            .addQueryParameter("orderBy", "modifiedTime desc")
+            .addQueryParameter("fields", "files(id)")
+            .build()
+        // A failed lookup must not look like "no file yet", or every error would add a duplicate.
+        val body = request(Request.Builder().url(url).header("Authorization", "Bearer $token").build())
+            ?: throw IOException("Drive lookup failed")
         val files = JSONObject(body).optJSONArray("files") ?: return null
         return if (files.length() > 0) files.getJSONObject(0).getString("id") else null
     }
 
     private fun createFile(token: String): String? {
-        val meta = JSONObject().put("name", FILE_NAME).put("parents", org.json.JSONArray().put("appDataFolder"))
+        val meta = JSONObject().put("name", FILE_NAME).put("mimeType", "application/json")
         val body = request(Request.Builder().url(DRIVE)
             .header("Authorization", "Bearer $token")
             .post(meta.toString().toRequestBody("application/json".toMediaType())).build()) ?: return null

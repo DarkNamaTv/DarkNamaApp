@@ -398,7 +398,7 @@
     <string name="home_yt_suggested">YouTube · Suggested for you</string>
     <string name="home_yt_subscriptions">YouTube · Your subscriptions</string>
     <string name="home_yt_connect">Sign in with Google (profile button, top left) to see YouTube suggestions here. Videos play in SmartTube.</string>
-    <string name="profile_sync_on">Your preferences sync with your Google Drive (a hidden app folder only Liquid can read).</string>
+    <string name="profile_sync_on">Your preferences sync with your Google Drive (a small file named liquid-settings.json).</string>
     <string name="profile_sync_resign">Sign out and sign in again to enable preference sync and YouTube suggestions.</string>
     <string name="profile_sync_now">Sync now</string>
     <string name="profile_sync_done">Preferences saved to your Google account.</string>
@@ -415,4 +415,20 @@
     <string name="banner_source_googletv">Google TV suggestions (not available)</string>
     <string name="banner_source_note">Android doesn\'t let apps read Google TV\'s or SmartTube\'s own suggestions, so YouTube banners come from your Google account through YouTube\'s official API and play in SmartTube.</string>
     <string name="banner_source_signin">YouTube options need Google sign-in (profile button on Home).</string>
+    <string name="home_smarttube_row">SmartTube · %1$s</string>
+    <string name="home_smarttube_allow">Show SmartTube suggestions here (allow access to TV channels)</string>
+    <string name="home_smarttube_allow_manually">Allow the TV channels permission in Permissions, then come back.</string>
+    <string name="home_smarttube_empty">No suggestions yet. Open SmartTube, sign in, watch a little, then come back. Its channels must not be disabled.</string>
+    <string name="home_app_title">Home app</string>
+    <string name="home_app_summary">Use DarkNama as this TV\'s home screen</string>
+    <string name="home_app_status_default">DarkNama is the default home app.</string>
+    <string name="home_app_status_button">The Home button opens DarkNama.</string>
+    <string name="home_app_status_off">The TV\'s own home screen is still in charge.</string>
+    <string name="home_app_set_default">Set as default home app</string>
+    <string name="home_app_button_override">Turn on Home button override</string>
+    <string name="home_app_button_hint">Open “DarkNama Home button” and switch it on.</string>
+    <string name="home_app_not_offered">This TV does not let you choose a home app. Use the Home button override.</string>
+    <string name="home_app_note">Google TV usually ignores the first option, so use the second: a short press of Home opens DarkNama, holding Home opens TV settings. Turn it off in the same place to go back.</string>
+    <string name="home_button_service_name">DarkNama Home button</string>
+    <string name="home_button_service_description">Opens DarkNama when you press Home on the remote. It only watches the Home button and cannot read the screen.</string>
 </resources>

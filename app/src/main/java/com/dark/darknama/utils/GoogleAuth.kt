@@ -31,8 +31,10 @@ object GoogleAuth {
     private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
     private const val USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
 
+    // Google's TV (device) flow rejects the hidden "drive.appdata" folder scope with
+    // "invalid_scope". "drive.file" works and only reaches files this app created itself.
     private const val SCOPES = "openid email profile " +
-        "https://www.googleapis.com/auth/drive.appdata " +
+        "https://www.googleapis.com/auth/drive.file " +
         "https://www.googleapis.com/auth/youtube.readonly"
     private const val PREFS = "launcher_google"
 
@@ -110,7 +112,7 @@ object GoogleAuth {
         (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("scopes", "") ?: "").contains(fragment) &&
             TokenStore.load(context, "google_refresh") != null
 
-    fun hasDrive(context: Context) = hasScope(context, "drive.appdata")
+    fun hasDrive(context: Context) = hasScope(context, "drive.file")
     fun hasYouTube(context: Context) = hasScope(context, "youtube.readonly")
 
     /** A valid access token from the stored refresh token, or null when signed out / revoked. Blocking. */

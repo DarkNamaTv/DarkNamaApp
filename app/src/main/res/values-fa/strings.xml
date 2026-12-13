@@ -398,7 +398,7 @@
     <string name="home_yt_suggested">یوتیوب · پیشنهادها برای شما</string>
     <string name="home_yt_subscriptions">یوتیوب · اشتراک‌های شما</string>
     <string name="home_yt_connect">برای دیدن پیشنهادهای یوتیوب با گوگل وارد شوید (دکمه پروفایل، بالا سمت چپ). ویدیوها در اسمارت‌تیوب پخش می‌شوند.</string>
-    <string name="profile_sync_on">تنظیمات شما با گوگل درایو شما همگام می‌شود (پوشه پنهانی که فقط Liquid می‌خواند).</string>
+    <string name="profile_sync_on">تنظیمات شما با گوگل درایو شما همگام می‌شود (یک فایل کوچک به نام liquid-settings.json).</string>
     <string name="profile_sync_resign">برای فعال شدن همگام‌سازی و پیشنهادهای یوتیوب، خارج و دوباره وارد شوید.</string>
     <string name="profile_sync_now">همگام‌سازی اکنون</string>
     <string name="profile_sync_done">تنظیمات در حساب گوگل شما ذخیره شد.</string>
@@ -415,4 +415,20 @@
     <string name="banner_source_googletv">پیشنهادهای Google TV (در دسترس نیست)</string>
     <string name="banner_source_note">اندروید اجازه نمی‌دهد برنامه‌ها پیشنهادهای Google TV یا اسمارت‌تیوب را بخوانند؛ بنابراین بنرهای یوتیوب از حساب گوگل شما و از طریق API رسمی یوتیوب می‌آیند و در اسمارت‌تیوب پخش می‌شوند.</string>
     <string name="banner_source_signin">گزینه‌های یوتیوب به ورود با گوگل نیاز دارند (دکمه پروفایل در خانه).</string>
+    <string name="home_smarttube_row">اسمارت‌تیوب · %1$s</string>
+    <string name="home_smarttube_allow">پیشنهادهای اسمارت‌تیوب را اینجا نشان بده (اجازه دسترسی به کانال‌های تلویزیون)</string>
+    <string name="home_smarttube_allow_manually">در بخش مجوزها، دسترسی به کانال‌های تلویزیون را فعال کنید و برگردید.</string>
+    <string name="home_smarttube_empty">هنوز پیشنهادی نیست. اسمارت‌تیوب را باز کنید، وارد حساب شوید، کمی تماشا کنید و برگردید. کانال‌های آن نباید غیرفعال باشند.</string>
+    <string name="home_app_title">برنامه صفحه اصلی</string>
+    <string name="home_app_summary">استفاده از DarkNama به‌عنوان صفحه اصلی تلویزیون</string>
+    <string name="home_app_status_default">DarkNama برنامه پیش‌فرض صفحه اصلی است.</string>
+    <string name="home_app_status_button">دکمه Home برنامه DarkNama را باز می‌کند.</string>
+    <string name="home_app_status_off">هنوز صفحه اصلی خود تلویزیون فعال است.</string>
+    <string name="home_app_set_default">انتخاب به‌عنوان برنامه پیش‌فرض صفحه اصلی</string>
+    <string name="home_app_button_override">فعال‌سازی باز شدن با دکمه Home</string>
+    <string name="home_app_button_hint">«DarkNama Home button» را باز و روشن کنید.</string>
+    <string name="home_app_not_offered">این تلویزیون اجازه انتخاب برنامه صفحه اصلی را نمی‌دهد. از دکمه Home استفاده کنید.</string>
+    <string name="home_app_note">Google TV معمولاً گزینه اول را نادیده می‌گیرد؛ از گزینه دوم استفاده کنید: فشار کوتاه Home برنامه DarkNama را باز می‌کند و نگه‌داشتن آن تنظیمات تلویزیون را. برای برگشت، از همان‌جا خاموشش کنید.</string>
+    <string name="home_button_service_name">DarkNama Home button</string>
+    <string name="home_button_service_description">با فشردن Home روی کنترل، DarkNama باز می‌شود. فقط دکمه Home را بررسی می‌کند و صفحه را نمی‌خواند.</string>
 </resources>

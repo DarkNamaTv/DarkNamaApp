@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Cloud
@@ -112,6 +113,7 @@ fun SettingsScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var showWeatherCity by remember { mutableStateOf(false) }
     var showBannerSource by remember { mutableStateOf(false) }
+    var showHomeApp by remember { mutableStateOf(false) }
     var showClearWatchedEpisodesDialog by remember { mutableStateOf(false) }
 
     // Reset all settings to defaults
@@ -256,6 +258,18 @@ fun SettingsScreen(
                     })),
                 onClick = { navController?.navigate(AppScreens.ThemeSettings.route) },
                 modifier = Modifier.tvFocusItem("settings-theme", initial = true)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // ---------- Use as the TV's home screen ----------
+        if (DeviceUtils.isTv(context)) item(key = "settings-home-app") {
+            SettingsNavigationCard(
+                icon = Icons.Default.Home,
+                title = stringResource(R.string.home_app_title),
+                summary = stringResource(R.string.home_app_summary),
+                onClick = { showHomeApp = true },
+                modifier = Modifier.tvFocusItem("settings-home-app")
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -406,6 +420,7 @@ fun SettingsScreen(
     // ---------- Dialogs ----------
     if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
     if (showBannerSource) BannerSourceDialog(onDismiss = { showBannerSource = false })
+    if (showHomeApp) HomeAppDialog(onDismiss = { showHomeApp = false })
 
     if (showResetDialog) {
         AlertDialog(

@@ -3,6 +3,7 @@ package com.dark.darknama.ui.theme
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -31,7 +32,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -56,11 +57,13 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.dark.darknama.data.model.FontSettings
 import com.dark.darknama.utils.DeviceUtils
+import com.dark.darknama.utils.GaussianBlur
 import com.dark.darknama.utils.LanguageUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 // Set of Material typography styles to start with
 fun appTypography(fontFamily: FontFamily?): androidx.compose.material3.Typography {
@@ -359,8 +362,6 @@ private val liquidShapes = Shapes(
 @Composable
 private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val lowRam = (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
-    val nativeBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !lowRam && !DeviceUtils.isTv(context)
     val accent = MaterialTheme.colorScheme.primary
     val hasWallpaper = settings.wallpaperVersion != 0L
 
@@ -387,7 +388,7 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF1B130E), Color(0xFF0C0806))))
             })
             if (hasWallpaper) {
-                WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur, nativeBlur)
+                WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur)
             }
             Box(Modifier.fillMaxSize().drawBehind {
                 drawRect(Brush.radialGradient(
@@ -404,39 +405,66 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
     }
 }
 
-/** The chosen wallpaper, blurred by [blur] (0..1). API 31+ uses a live GPU blur; older, TV and
- * low-RAM devices get the same soft look from a down-scaled copy that is smoothly upscaled. */
+/** The chosen wallpaper with a Gaussian blur of strength [blur] (0..1). The blur is computed
+ * once per setting off the UI thread, so scrolling costs nothing extra, even on a weak TV chip. */
 @Composable
-private fun WallpaperLayer(version: Long, blur: Float, nativeBlur: Boolean) {
+private fun WallpaperLayer(version: Long, blur: Float) {
     val context = LocalContext.current
-    val source by produceState<android.graphics.Bitmap?>(null, version) {
+    val screen = LocalConfiguration.current
+    val source by produceState<Bitmap?>(null, version) {
         value = withContext(Dispatchers.IO) { WallpaperStore.load(context) }
     }
     val original = source ?: return
-    val factor = if (nativeBlur) 1 else 1 + (blur * 16f).toInt() * 2
-    var shown by remember { mutableStateOf(original) }
-    LaunchedEffect(original, factor) {
-        shown = if (factor <= 1) original else withContext(Dispatchers.IO) {
-            android.graphics.Bitmap.createScaledBitmap(original,
-                max(1, original.width / factor), max(1, original.height / factor), true)
+    var shown by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(original, blur, screen.screenWidthDp, screen.screenHeightDp) {
+        shown = withContext(Dispatchers.Default) {
+            blurWallpaper(original, blur, screen.screenWidthDp, screen.screenHeightDp)
         }
     }
-    val image = remember(shown) { shown.asImageBitmap() }
+    val bitmap = shown ?: return
+    val image = remember(bitmap) { bitmap.asImageBitmap() }
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Image(
             bitmap = image,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.Medium,
+            filterQuality = FilterQuality.High,
             modifier = Modifier.fillMaxSize()
-                // Slight zoom keeps the soft blurred edges outside the screen.
-                .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
-                .then(if (nativeBlur) Modifier.blur((blur * 48f).dp, BlurredEdgeTreatment.Unbounded)
-                    else Modifier)
+                // Slight zoom keeps the edges outside the screen.
+                .graphicsLayer { scaleX = WALLPAPER_ZOOM; scaleY = WALLPAPER_ZOOM }
         )
         // Even dimming so white text stays readable on bright photos.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
             Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.18f),
             Color.Black.copy(alpha = 0.50f)))))
     }
+}
+
+private const val WALLPAPER_ZOOM = 1.12f
+
+/**
+ * Gaussian blur whose strength is measured on screen (sigma up to 28dp), whatever the picture's
+ * resolution. A blurred picture has no fine detail, so it is first scaled down until sigma is only
+ * a few pixels; that keeps the exact Gaussian pass fast, and the upscale is invisible.
+ */
+private fun blurWallpaper(source: Bitmap, blur: Float, screenWidthDp: Int, screenHeightDp: Int): Bitmap {
+    if (blur < 0.02f) return source
+    // How many dp one source pixel covers once cropped to fill the screen.
+    val dpPerPixel = max(screenWidthDp.toFloat() / source.width,
+        screenHeightDp.toFloat() / source.height) * WALLPAPER_ZOOM
+    val sigmaInSource = blur * 28f / dpPerPixel
+    val width = (source.width * 6f / sigmaInSource).roundToInt()
+        .coerceIn(64, 960).coerceAtMost(source.width)
+    val height = max(1, (source.height.toFloat() * width / source.width).roundToInt())
+
+    var small = source
+    while (small.width >= width * 2 && small.height >= height * 2) {
+        small = Bitmap.createScaledBitmap(small, small.width / 2, small.height / 2, true)
+    }
+    small = Bitmap.createScaledBitmap(small, width, height, true)
+
+    val pixels = IntArray(width * height)
+    small.getPixels(pixels, 0, width, 0, 0, width, height)
+    val blurred = GaussianBlur.apply(pixels, width, height, sigmaInSource * width / source.width)
+    return Bitmap.createBitmap(blurred, width, height, Bitmap.Config.ARGB_8888)
 }
