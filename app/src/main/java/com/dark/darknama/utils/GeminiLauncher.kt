@@ -13,7 +13,7 @@ object GeminiLauncher {
     fun open(context: Context) {
         val attempts = listOf<() -> Intent?>(
             { context.packageManager.getLaunchIntentForPackage(GEMINI_PACKAGE) },
-            { Intent(Intent.ACTION_VOICE_ASSIST) },
+            { Intent("android.intent.action.VOICE_ASSIST") },
             { Intent(Intent.ACTION_ASSIST) },
             { Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")) }
         )
