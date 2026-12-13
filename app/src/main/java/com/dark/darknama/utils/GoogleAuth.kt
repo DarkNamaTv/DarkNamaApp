@@ -34,7 +34,6 @@ object GoogleAuth {
     // Google's TV (device) flow rejects the hidden "drive.appdata" folder scope with
     // "invalid_scope". "drive.file" works and only reaches files this app created itself.
     private const val SCOPES = "openid email profile " +
-        "https://www.googleapis.com/auth/drive.file " +
         "https://www.googleapis.com/auth/youtube.readonly"
     private const val PREFS = "launcher_google"
 
