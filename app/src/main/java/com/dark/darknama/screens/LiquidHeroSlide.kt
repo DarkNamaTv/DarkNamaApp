@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import com.dark.darknama.R
 import com.dark.darknama.data.model.HomeSlide
 import com.dark.darknama.ui.theme.glassBorder
+import com.dark.darknama.utils.BackdropBlur
 import com.dark.darknama.utils.PosterCutout
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
@@ -85,14 +86,19 @@ fun LiquidHeroSlide(
     Box(modifier) {
         Box(Modifier.matchParentSize().clip(panel).glassBorder(panel)
             .background(Color.Black.copy(alpha = 0.30f))) {
-            // Blurred on purpose: the artwork is decoded at a tiny size and smoothly scaled up, which
-            // looks like a heavy blur but costs almost nothing (a real blur filter is too slow on TV chips).
-            val blurredBackdrop = remember(slide.backdrop) {
-                ImageRequest.Builder(context).data(slide.backdrop).size(176, 99).crossfade(false).build()
+            // A real Gaussian blur of a 640x360 copy, computed once off the UI thread and cached;
+            // it fades in when ready, so there is never a blocky or half-sharp frame.
+            val blurred by produceState<android.graphics.Bitmap?>(null, slide.backdrop) {
+                value = BackdropBlur.get(context, slide.backdrop)
             }
-            AsyncImage(model = blurredBackdrop, contentDescription = null,
-                contentScale = ContentScale.Crop, alpha = 0.9f, filterQuality = FilterQuality.Medium,
-                modifier = Modifier.matchParentSize())
+            val blurredImage = remember(blurred) { blurred?.asImageBitmap() }
+            val blurAlpha by animateFloatAsState(if (blurredImage != null) 0.95f else 0f,
+                animationSpec = tween(durationMillis = 350), label = "hero-blur")
+            blurredImage?.let {
+                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop,
+                    alpha = blurAlpha, filterQuality = FilterQuality.High,
+                    modifier = Modifier.matchParentSize())
+            }
             // One overlay: dark on the left for text, opening up on the right, darker at the foot.
             Box(Modifier.matchParentSize().drawBehind {
                 drawRect(Brush.horizontalGradient(
@@ -157,7 +163,7 @@ fun LiquidHeroSlide(
                         tint = Color(0xFFFFCA28), modifier = Modifier.size(13.dp))
                     Text(String.format(Locale.getDefault(), "%.1f", slide.imdb),
                         color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(if (slide is HomeSlide.MovieSlide) R.string.movies else R.string.series),
+                    Text(stringResource(slideTypeLabel(slide)),
                         color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
                 }
             }

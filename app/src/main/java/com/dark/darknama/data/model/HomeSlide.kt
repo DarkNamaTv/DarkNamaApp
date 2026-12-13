@@ -23,6 +23,18 @@ sealed interface HomeSlide {
         override val summary = movie.description
     }
 
+    /** A YouTube suggestion shown as a banner (played in SmartTube). */
+    data class VideoSlide(val video: com.dark.darknama.utils.YouTubeVideo) : HomeSlide {
+        override val key = "yt:${video.id}"
+        override val title = video.title
+        override val backdrop = video.thumbnail
+        override val imdb = 0.0
+        override val poster = video.thumbnail
+        override val year = 0
+        override val genres = listOf(video.channel).filter { it.isNotBlank() }
+        override val summary = video.description.take(180)
+    }
+
     data class SeriesSlide(val series: Series) : HomeSlide {
         override val key = "series:${series.id}"
         override val title = series.title

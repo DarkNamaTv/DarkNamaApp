@@ -13,6 +13,8 @@ data class ThemeSettings(
     val style: VisualStyle = VisualStyle.LIQUID_GLASS,
     /** 0 = no custom wallpaper; otherwise the time the wallpaper file was written (cache key). */
     val wallpaperVersion: Long = 0L,
+    /** Where the wallpaper comes from: your own photo, or a daily online one. */
+    val wallpaperSource: WallpaperSource = WallpaperSource.LOCAL,
     /** 0f (sharp) .. 1f (very soft) blur applied to the wallpaper behind the glass. */
     val wallpaperBlur: Float = 0.35f,
     /** 0f (almost solid) .. 1f (very clear) glass panels. */
@@ -21,6 +23,16 @@ data class ThemeSettings(
 
 enum class ThemeMode {
     LIGHT, DARK, SYSTEM
+}
+
+enum class WallpaperSource {
+    LOCAL, BING, WALLHAVEN, PICSUM;
+
+    val isOnline: Boolean get() = this != LOCAL
+
+    companion object {
+        fun fromStored(value: String?): WallpaperSource = entries.firstOrNull { it.name == value } ?: LOCAL
+    }
 }
 
 enum class VisualStyle {

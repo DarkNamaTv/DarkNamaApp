@@ -42,7 +42,9 @@ import com.dark.darknama.ui.theme.ThemeManager
 import com.dark.darknama.ui.theme.ThemeMode
 import com.dark.darknama.ui.theme.ThemeSettings
 import com.dark.darknama.ui.theme.VisualStyle
+import com.dark.darknama.ui.theme.WallpaperSource
 import com.dark.darknama.ui.theme.WallpaperStore
+import com.dark.darknama.utils.OnlineWallpaper
 import com.dark.darknama.utils.PosterCutout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,7 +83,8 @@ fun ThemeSettingsScreen(
     ) { uri ->
         if (uri != null) scope.launch {
             val saved = withContext(Dispatchers.IO) { WallpaperStore.import(context, uri) }
-            if (saved) update(themeSettings.copy(wallpaperVersion = System.currentTimeMillis()))
+            if (saved) update(themeSettings.copy(wallpaperVersion = System.currentTimeMillis(),
+                wallpaperSource = WallpaperSource.LOCAL))
             else Toast.makeText(context, R.string.wallpaper_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -165,6 +168,49 @@ fun ThemeSettingsScreen(
                         }
                     )
                 }
+                // Online wallpapers (no account needed): downloaded once, refreshed about daily.
+                item(key = "theme-wallpaper-online-title") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsSectionTitle(stringResource(R.string.wallpaper_online_title))
+                }
+                listOf(
+                    WallpaperSource.BING to R.string.wallpaper_source_bing,
+                    WallpaperSource.WALLHAVEN to R.string.wallpaper_source_wallhaven,
+                    WallpaperSource.PICSUM to R.string.wallpaper_source_picsum
+                ).forEach { (source, label) ->
+                    item(key = "theme-wallpaper-$source") {
+                        SettingsOptionRow(
+                            label = stringResource(label),
+                            isSelected = themeSettings.wallpaperSource == source,
+                            onSelect = {
+                                update(themeSettings.copy(wallpaperSource = source))
+                                scope.launch {
+                                    val ok = OnlineWallpaper.fetch(context, source)
+                                    if (ok) update(themeSettings.copy(wallpaperSource = source,
+                                        wallpaperVersion = System.currentTimeMillis()))
+                                    else Toast.makeText(context, R.string.wallpaper_online_failed,
+                                        Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
+                if (themeSettings.wallpaperSource.isOnline) {
+                    item(key = "theme-wallpaper-refresh") {
+                        SettingsOptionRow(
+                            label = stringResource(R.string.wallpaper_online_refresh),
+                            isSelected = false,
+                            onSelect = {
+                                scope.launch {
+                                    val ok = OnlineWallpaper.fetch(context, themeSettings.wallpaperSource)
+                                    if (ok) update(themeSettings.copy(wallpaperVersion = System.currentTimeMillis()))
+                                    else Toast.makeText(context, R.string.wallpaper_online_failed,
+                                        Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
                 if (themeSettings.wallpaperVersion != 0L) {
                     item(key = "theme-wallpaper-remove") {
                         SettingsOptionRow(
@@ -172,7 +218,8 @@ fun ThemeSettingsScreen(
                             isSelected = false,
                             onSelect = {
                                 WallpaperStore.clear(context)
-                                update(themeSettings.copy(wallpaperVersion = 0L))
+                                update(themeSettings.copy(wallpaperVersion = 0L,
+                                    wallpaperSource = WallpaperSource.LOCAL))
                             }
                         )
                     }

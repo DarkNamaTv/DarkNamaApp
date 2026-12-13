@@ -68,6 +68,9 @@ import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.data.model.HomeSlide
 import com.dark.darknama.ui.home.HomeBannerViewModel
 import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
+import com.dark.darknama.utils.CloudSync
+import com.dark.darknama.utils.HomeSettings
+import com.dark.darknama.utils.YouTubeFeed
 import com.dark.darknama.ui.theme.LocalVisualStyle
 import com.dark.darknama.ui.theme.VisualStyle
 import com.dark.darknama.ui.theme.glassBorder
@@ -82,6 +85,8 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+    // The slider source (latest / YouTube) can change in Settings or arrive from the cloud copy.
+    LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
     if (isTv) {
         TvHomeBanner(viewModel)
         return
@@ -89,7 +94,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val bannerPadding = if (isTv) maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2) else 16.dp
         val bannerHeight = if (isTv) (maxWidth - bannerPadding * 2) * (7f / 16f) else 296.dp
-        val slides = viewModel.slides
+        val slides = viewModel.heroSlides
         when {
             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(bannerHeight, bannerPadding)
             viewModel.hasError && slides.isEmpty() -> {
@@ -154,6 +159,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
                                         StorageUtils.saveSeriesToFile(context, slide.series)
                                         navController?.navigate("single_series/${slide.series.id}")
                                     }
+                                    is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
                                 }
                             }, modifier = Modifier.tvFocusItem("banner-details-${slide.key}")
                                 .onFocusChanged {
@@ -181,7 +187,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
                                     overflow = TextOverflow.Ellipsis, color = Color.White)
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(stringResource(if (slide is HomeSlide.MovieSlide) R.string.movies else R.string.series),
+                                    Text(stringResource(slideTypeLabel(slide)),
                                         style = MaterialTheme.typography.labelMedium, color = Color.White)
                                     if (slide.imdb > 0) {
                                         Icon(Icons.Default.Star, contentDescription = null,
@@ -234,7 +240,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
 /** Decorative TV carousel: it never enters the D-pad focus tree. */
 @Composable
 private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
-    val slides = viewModel.slides
+    val slides = viewModel.heroSlides
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
     val adaptive = LocalAdaptiveBackdrop.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -289,7 +295,7 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
                                         overflow = TextOverflow.Ellipsis, color = Color.White)
                                     Row(verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(stringResource(if (slide is HomeSlide.MovieSlide) R.string.movies else R.string.series),
+                                        Text(stringResource(slideTypeLabel(slide)),
                                             style = MaterialTheme.typography.labelMedium, color = Color.White)
                                         if (slide.imdb > 0) {
                                             Icon(Icons.Default.Star, contentDescription = null,
@@ -335,4 +341,11 @@ private fun BannerShimmer(height: Dp, horizontalPadding: Dp) {
         .background(Brush.linearGradient(listOf(scheme.surfaceVariant,
             scheme.onSurface.copy(alpha = 0.16f), scheme.surfaceVariant),
             start = Offset(offset, 0f), end = Offset(offset + 340f, 320f))))
+}
+
+/** The small type label on a slide: Movies, Series or YouTube. */
+internal fun slideTypeLabel(slide: HomeSlide): Int = when (slide) {
+    is HomeSlide.MovieSlide -> R.string.movies
+    is HomeSlide.SeriesSlide -> R.string.series
+    is HomeSlide.VideoSlide -> R.string.home_youtube
 }

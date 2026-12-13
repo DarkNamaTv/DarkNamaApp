@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Cloud
+import com.dark.darknama.utils.HomeSettings
 import com.dark.darknama.utils.WeatherRepository
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Favorite
@@ -110,6 +111,7 @@ fun SettingsScreen(
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showWeatherCity by remember { mutableStateOf(false) }
+    var showBannerSource by remember { mutableStateOf(false) }
     var showClearWatchedEpisodesDialog by remember { mutableStateOf(false) }
 
     // Reset all settings to defaults
@@ -258,6 +260,22 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        // ---------- Home slider source ----------
+        item(key = "settings-banner-source") {
+            SettingsNavigationCard(
+                icon = Icons.Default.Cloud,
+                title = stringResource(R.string.settings_banner_source_title),
+                summary = stringResource(when (HomeSettings.bannerSource(context)) {
+                    HomeSettings.BannerSource.LATEST -> R.string.banner_source_latest
+                    HomeSettings.BannerSource.YOUTUBE_SUGGESTED -> R.string.banner_source_youtube
+                    HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS -> R.string.banner_source_subs
+                }),
+                onClick = { showBannerSource = true },
+                modifier = Modifier.tvFocusItem("settings-banner-source")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         // ---------- Weather card location ----------
         item(key = "settings-weather") {
             SettingsNavigationCard(
@@ -387,6 +405,7 @@ fun SettingsScreen(
 
     // ---------- Dialogs ----------
     if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
+    if (showBannerSource) BannerSourceDialog(onDismiss = { showBannerSource = false })
 
     if (showResetDialog) {
         AlertDialog(

@@ -1,0 +1,181 @@
+package com.dark.darknama.utils
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import com.dark.darknama.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+data class YouTubeVideo(
+    val id: String,
+    val title: String,
+    val channel: String,
+    val thumbnail: String,
+    val publishedAt: String = "",
+    val description: String = ""
+)
+
+/**
+ * YouTube suggestions through Google's official YouTube Data API, using the Google account you
+ * signed in with (read-only). Android does not let one app read another's content, so SmartTube's
+ * own history and home rows are out of reach; this row shows the same kinds of things instead
+ * (what's popular, new uploads from your subscriptions, what you opened from here) and plays
+ * every video in SmartTube.
+ */
+object YouTubeFeed {
+    private const val API = "https://www.googleapis.com/youtube/v3"
+    private const val PREFS = "launcher_youtube"
+    private const val CACHE_MS = 20 * 60 * 1000L
+
+    private val SMARTTUBE_PACKAGES = listOf(
+        "com.teamsmart.videomanager.tv",   // SmartTube stable
+        "com.liskovsoft.smarttubetv.beta"  // SmartTube beta
+    )
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+
+    @Volatile private var trendingCache: Pair<Long, List<YouTubeVideo>>? = null
+    @Volatile private var subsCache: Pair<Long, List<YouTubeVideo>>? = null
+
+    /** What's popular right now in your region (YouTube's "most popular" chart). */
+    suspend fun trending(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+        trendingCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
+        val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
+        val region = Locale.getDefault().country.ifBlank { "US" }
+        val body = get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=$region", token)
+            ?: get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=US", token)
+        val list = body?.let { parseVideos(it, idFromItem = { item -> item.optString("id") }) } ?: emptyList()
+        if (list.isNotEmpty()) trendingCache = System.currentTimeMillis() to list
+        list
+    }
+
+    /** The newest uploads from channels you subscribe to. */
+    suspend fun subscriptions(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+        subsCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
+        val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
+        val subs = get("$API/subscriptions?part=snippet&mine=true&maxResults=16&order=relevance", token)
+            ?: return@withContext emptyList()
+        val channelIds = try {
+            val items = JSONObject(subs).optJSONArray("items") ?: JSONArray()
+            (0 until items.length()).mapNotNull {
+                items.getJSONObject(it).getJSONObject("snippet").getJSONObject("resourceId")
+                    .optString("channelId").takeIf { id -> id.startsWith("UC") }
+            }
+        } catch (_: Exception) { emptyList() }
+        val videos = coroutineScope {
+            channelIds.map { channelId ->
+                async {
+                    // A channel's uploads playlist id is its channel id with "UC" swapped for "UU".
+                    get("$API/playlistItems?part=snippet&maxResults=2&playlistId=UU${channelId.drop(2)}", token)
+                        ?.let { parseVideos(it, idFromItem = { item ->
+                            item.optJSONObject("snippet")?.optJSONObject("resourceId")?.optString("videoId") ?: ""
+                        }) } ?: emptyList()
+                }
+            }.awaitAll().flatten()
+        }.distinctBy { it.id }.sortedByDescending { it.publishedAt }.take(24)
+        if (videos.isNotEmpty()) subsCache = System.currentTimeMillis() to videos
+        videos
+    }
+
+    private fun parseVideos(body: String, idFromItem: (JSONObject) -> String): List<YouTubeVideo> = try {
+        val items = JSONObject(body).optJSONArray("items") ?: JSONArray()
+        (0 until items.length()).mapNotNull { i ->
+            val item = items.getJSONObject(i)
+            val id = idFromItem(item)
+            val snippet = item.optJSONObject("snippet") ?: return@mapNotNull null
+            if (id.isBlank() || snippet.optString("title") == "Private video" ||
+                snippet.optString("title") == "Deleted video") return@mapNotNull null
+            val thumbs = snippet.optJSONObject("thumbnails")
+            val thumb = listOf("maxres", "standard", "high", "medium", "default")
+                .firstNotNullOfOrNull { thumbs?.optJSONObject(it)?.optString("url")?.takeIf { u -> u.isNotBlank() } }
+                ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+            YouTubeVideo(id, snippet.optString("title"),
+                snippet.optString("channelTitle").ifBlank { snippet.optString("videoOwnerChannelTitle") },
+                thumb, snippet.optString("publishedAt"), snippet.optString("description"))
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun get(url: String, token: String): String? = try {
+        client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build())
+            .execute().use { if (it.isSuccessful) it.body?.string() else null }
+    } catch (_: Exception) {
+        null
+    }
+
+    // ---------- "Recently watched" = what you opened from this launcher ----------
+
+    fun recent(context: Context): List<YouTubeVideo> = try {
+        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("recent", "[]") ?: "[]"
+        val array = JSONArray(json)
+        (0 until array.length()).map {
+            val o = array.getJSONObject(it)
+            YouTubeVideo(o.getString("id"), o.optString("title"), o.optString("channel"), o.optString("thumb"))
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun remember(context: Context, video: YouTubeVideo) {
+        val updated = (listOf(video) + recent(context).filter { it.id != video.id }).take(20)
+        val array = JSONArray()
+        updated.forEach {
+            array.put(JSONObject().put("id", it.id).put("title", it.title)
+                .put("channel", it.channel).put("thumb", it.thumbnail))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("recent", array.toString()).apply()
+    }
+
+    // ---------- SmartTube ----------
+
+    fun smartTubePackage(context: Context): String? = SMARTTUBE_PACKAGES.firstOrNull {
+        try { context.packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false }
+    }
+
+    /** Plays [video] in SmartTube (or whichever app handles YouTube links if SmartTube is missing). */
+    fun open(context: Context, video: YouTubeVideo) {
+        remember(context, video)
+        val uri = Uri.parse("https://www.youtube.com/watch?v=${video.id}")
+        val pkg = smartTubePackage(context)
+        val withPackage = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
+            if (pkg != null) setPackage(pkg)
+        }
+        try {
+            context.startActivity(withPackage)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.app_launch_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun openSmartTube(context: Context) {
+        val pkg = smartTubePackage(context)
+        val intent = pkg?.let {
+            context.packageManager.getLeanbackLaunchIntentForPackage(it)
+                ?: context.packageManager.getLaunchIntentForPackage(it)
+        }
+        if (intent == null) {
+            Toast.makeText(context, R.string.smarttube_missing, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {
+            Toast.makeText(context, R.string.app_launch_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+}

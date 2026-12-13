@@ -16,6 +16,9 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
 
     var slides by mutableStateOf<List<HomeSlide>>(emptyList())
         private set
+    /** What the hero slider shows: the latest releases, or YouTube suggestions (see Settings). */
+    var heroSlides by mutableStateOf<List<HomeSlide>>(emptyList())
+        private set
     var isLoading by mutableStateOf(true)
         private set
     var hasError by mutableStateOf(false)
@@ -30,6 +33,8 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
             hasError = false
             try {
                 slides = repository.latest()
+                if (heroSlides.isEmpty()) heroSlides = slides
+                refreshHero()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -37,6 +42,21 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
             } finally {
                 isLoading = false
             }
+        }
+    }
+
+    /** Rebuilds [heroSlides] for the current source; falls back to the latest releases. */
+    fun refreshHero() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val fromYouTube = when (com.dark.darknama.utils.HomeSettings.bannerSource(app)) {
+                com.dark.darknama.utils.HomeSettings.BannerSource.LATEST -> emptyList()
+                com.dark.darknama.utils.HomeSettings.BannerSource.YOUTUBE_SUGGESTED ->
+                    com.dark.darknama.utils.YouTubeFeed.trending(app)
+                com.dark.darknama.utils.HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS ->
+                    com.dark.darknama.utils.YouTubeFeed.subscriptions(app)
+            }.take(8).map { HomeSlide.VideoSlide(it) }
+            heroSlides = fromYouTube.ifEmpty { slides }
         }
     }
 }

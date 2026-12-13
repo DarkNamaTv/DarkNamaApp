@@ -84,6 +84,10 @@ import com.dark.darknama.ui.home.HomeBannerViewModel
 import com.dark.darknama.utils.InstalledApps
 import com.dark.darknama.utils.LauncherApp
 import com.dark.darknama.utils.StorageUtils
+import com.dark.darknama.utils.YouTubeFeed
+import com.dark.darknama.utils.YouTubeVideo
+import com.dark.darknama.utils.GoogleAuth
+import com.dark.darknama.utils.CloudSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -104,6 +108,15 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
+    // YouTube rows (official API via your Google account; videos play in SmartTube).
+    val signedInYouTube = remember(resumes, CloudSync.restored) { GoogleAuth.hasYouTube(context) }
+    val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
+    val suggestedVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
+        value = if (signedInYouTube) YouTubeFeed.trending(context) else emptyList()
+    }
+    val subscriptionVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
+        value = if (signedInYouTube) YouTubeFeed.subscriptions(context) else emptyList()
+    }
     // Unfinished titles, most recent first; reloaded after returning from the player.
     val history = remember(resumes) {
         StorageUtils.loadPlaybackHistory(context).filterNot { it.isFinished }
@@ -120,6 +133,19 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
             if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
             if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
+            item(key = "home-yt-recent") {
+                VideoRow(stringResource(R.string.home_yt_recent), "recent", recentVideos) { OpenSmartTubeTile() }
+            }
+            if (signedInYouTube) {
+                if (suggestedVideos.isNotEmpty()) item(key = "home-yt-suggested") {
+                    VideoRow(stringResource(R.string.home_yt_suggested), "suggested", suggestedVideos)
+                }
+                if (subscriptionVideos.isNotEmpty()) item(key = "home-yt-subs") {
+                    VideoRow(stringResource(R.string.home_yt_subscriptions), "subs", subscriptionVideos)
+                }
+            } else {
+                item(key = "home-yt-connect") { ConnectYouTubeRow() }
+            }
             item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
         }
         if (showLibrary) AppLibraryDialog(apps) { showLibrary = false }
@@ -228,6 +254,109 @@ private fun ContinueCard(entry: PlaybackRecord, onClick: () -> Unit) {
 }
 
 @Composable
+private fun VideoRow(
+    title: String,
+    rowKey: String,
+    videos: List<YouTubeVideo>,
+    leading: (@Composable () -> Unit)? = null
+) {
+    val context = LocalContext.current
+    Column {
+        SectionTitle(title)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (leading != null) item(key = "lead") { leading() }
+            items(videos, key = { it.id }) { video ->
+                VideoCard(video, "home-yt-$rowKey-${video.id}") { YouTubeFeed.open(context, video) }
+            }
+        }
+    }
+}
+
+/** 16:9 video thumbnail in a glass frame, like the poster cards but landscape. */
+@Composable
+private fun VideoCard(video: YouTubeVideo, focusKey: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val adaptive = LocalAdaptiveBackdrop.current
+    DisposableEffect(focused, video.thumbnail) {
+        if (focused) adaptive?.focusedUrl = video.thumbnail
+        onDispose { adaptive?.let { if (it.focusedUrl == video.thumbnail) it.focusedUrl = null } }
+    }
+    val frame = RoundedCornerShape(20.dp)
+    val inner = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier.tvFocusItem(focusKey).width(240.dp)
+            .goldFocus(focused, frame, scaleOnFocus = true)
+            .clip(frame).background(Color.White.copy(alpha = 0.09f)).border(1.2.dp, cardRim, frame)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(4.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(inner).background(Color.Black.copy(alpha = 0.25f))) {
+            AsyncImage(model = video.thumbnail, contentDescription = video.title,
+                contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(cardScrim))
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(video.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                if (video.channel.isNotBlank()) {
+                    Text(video.channel, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** First tile of the YouTube row: jump straight into SmartTube. */
+@Composable
+private fun OpenSmartTubeTile() {
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val installed = remember { YouTubeFeed.smartTubePackage(context) != null }
+    val frame = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier.tvFocusItem("home-yt-open").width(240.dp).aspectRatio(16f / 9f)
+            .goldFocus(focused, frame, scaleOnFocus = true)
+            .clip(frame).background(Color.White.copy(alpha = 0.12f)).border(1.2.dp, cardRim, frame)
+            .clickable(interactionSource = interaction, indication = null) { YouTubeFeed.openSmartTube(context) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White,
+            modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFFF3D3D)).padding(6.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(if (installed) R.string.home_open_smarttube else R.string.smarttube_missing),
+            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Shown while no Google account with YouTube access is connected. */
+@Composable
+private fun ConnectYouTubeRow() {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val frame = RoundedCornerShape(16.dp)
+    Column {
+        SectionTitle(stringResource(R.string.home_yt_suggested))
+        Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Text(
+                stringResource(R.string.home_yt_connect),
+                color = Color.White, fontSize = 14.sp,
+                modifier = Modifier.tvFocusItem("home-yt-connect").width(420.dp)
+                    .goldFocus(focused, frame)
+                    .clip(frame).background(Color.White.copy(alpha = 0.10f)).border(1.2.dp, cardRim, frame)
+                    .clickable(interactionSource = interaction, indication = null) { HomeEvents.requestProfile() }
+                    .padding(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController) {
     val context = LocalContext.current
     Column {
@@ -240,7 +369,7 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
                 CompactPosterCard(
                     title = slide.title, image = slide.poster, imdb = slide.imdb, year = slide.year,
                     typeLabel = stringResource(
-                        if (slide is HomeSlide.MovieSlide) R.string.card_movie else R.string.card_series),
+                        if (slide is HomeSlide.SeriesSlide) R.string.card_series else R.string.card_movie),
                     onClick = {
                         when (slide) {
                             is HomeSlide.MovieSlide -> {
@@ -251,6 +380,7 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
                                 StorageUtils.saveSeriesToFile(context, slide.series)
                                 navController.navigate("single_series/${slide.series.id}")
                             }
+                            is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
                         }
                     },
                     modifier = Modifier.width(150.dp),

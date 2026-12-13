@@ -162,9 +162,22 @@ fun MainApp() {
         }
     }
 
-    // Save theme settings when they change
+    // Save theme settings when they change (and mirror them to Google Drive when signed in)
     LaunchedEffect(themeSettings) {
         themeManager.saveThemeSettings(themeSettings)
+        com.dark.darknama.utils.CloudSync.schedulePush(context)
+    }
+    // Settings restored from the Google account: reload the look.
+    LaunchedEffect(com.dark.darknama.utils.CloudSync.restored) {
+        if (com.dark.darknama.utils.CloudSync.restored > 0) themeSettings = themeManager.loadThemeSettings()
+    }
+    // Online wallpapers change about once a day.
+    LaunchedEffect(themeSettings.wallpaperSource) {
+        val source = themeSettings.wallpaperSource
+        if (com.dark.darknama.utils.OnlineWallpaper.isDue(context, source) &&
+            com.dark.darknama.utils.OnlineWallpaper.fetch(context, source)) {
+            themeSettings = themeSettings.copy(wallpaperVersion = System.currentTimeMillis())
+        }
     }
     
     DarkNamaTheme(themeSettings, fontSettings) {

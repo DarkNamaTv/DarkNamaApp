@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
@@ -64,6 +65,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.dark.darknama.utils.CloudSync
+import com.dark.darknama.utils.GeminiLauncher
 import com.dark.darknama.utils.GoogleAuth
 import com.dark.darknama.utils.GoogleDeviceCode
 import androidx.compose.ui.window.Dialog
@@ -87,6 +90,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/** Lets rows ask the top bar to open the profile / sign-in dialog. */
+object HomeEvents {
+    var profileRequests by mutableIntStateOf(0)
+        private set
+    fun requestProfile() { profileRequests++ }
+}
+
 /**
  * Launcher header: profile shortcut, greeting, clock, date and weather on the left; minimal
  * icon shortcuts (browse, search, apps, notifications, settings) on the right.
@@ -99,6 +109,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
     var showProfile by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
+    LaunchedEffect(HomeEvents.profileRequests) { if (HomeEvents.profileRequests > 0) showProfile = true }
     var focusedLabel by remember { mutableStateOf<String?>(null) }
     val updates: UpdateViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
     val updateState by updates.state.collectAsState()
@@ -158,6 +169,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                         val apps = stringResource(R.string.home_all_apps)
                         val notifications = stringResource(R.string.notifications_title)
                         val settings = stringResource(R.string.settings)
+                        val gemini = stringResource(R.string.gemini)
                         MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
                         MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
                         MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
@@ -167,6 +179,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                         MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
                         MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
                             track(notifications), badge = updateState.release != null) { showNotifications = true }
+                        MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
                         MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
                     }
                     // The focused shortcut's name hangs under the icons without moving them.
@@ -323,9 +336,10 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
             try {
                 val deviceCode = GoogleAuth.requestCode()
                 code = deviceCode
-                val profile = GoogleAuth.awaitProfile(deviceCode)
+                val profile = GoogleAuth.awaitProfile(context, deviceCode)
                 if (profile != null) {
                     ProfileStore.saveGoogle(context, profile)
+                    CloudSync.onSignedIn(context)
                     onChanged()
                     tick++
                 } else {
@@ -359,7 +373,18 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
                 }
             }
+            Text(stringResource(if (GoogleAuth.hasDrive(context)) R.string.profile_sync_on else R.string.profile_sync_resign),
+                color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            message?.let { Text(it, color = Color(0xFFB9F6CA), fontSize = 13.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (GoogleAuth.hasDrive(context)) {
+                    Button(onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { CloudSync.push(context) }
+                            message = context.getString(if (ok) R.string.profile_sync_done else R.string.profile_google_failed)
+                        }
+                    }) { Text(stringResource(R.string.profile_sync_now)) }
+                }
                 Button(onClick = {
                     ProfileStore.signOutGoogle(context)
                     onChanged()

@@ -107,13 +107,17 @@ object WeatherRepository {
             .putFloat("manual_lat", city.latitude).putFloat("manual_lon", city.longitude)
             .putLong("weather_at", 0L).apply()
         changes++
+        CloudSync.schedulePush(context)
     }
+
+    internal fun notifyChanged() { changes++ }
 
     fun useAutomaticLocation(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove("manual_city").remove("manual_lat").remove("manual_lon")
             .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
         changes++
+        CloudSync.schedulePush(context)
     }
 
     /** City search for the Settings picker (Open-Meteo geocoding, no key). Blocking: call off the main thread. */

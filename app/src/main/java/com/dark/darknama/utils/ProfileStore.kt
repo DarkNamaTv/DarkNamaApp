@@ -20,6 +20,7 @@ object ProfileStore {
 
     fun saveLocalName(context: Context, name: String) {
         prefs(context).edit().putString(KEY_NAME, name.trim().take(24)).apply()
+        CloudSync.schedulePush(context)
     }
 
     fun saveGoogle(context: Context, profile: GoogleProfile) {
@@ -29,6 +30,7 @@ object ProfileStore {
     }
 
     fun signOutGoogle(context: Context) {
+        GoogleAuth.signOut(context)
         prefs(context).edit().remove(KEY_G_NAME).remove(KEY_G_GIVEN).remove(KEY_G_EMAIL)
             .remove(KEY_G_PICTURE).apply()
     }

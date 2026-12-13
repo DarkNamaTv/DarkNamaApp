@@ -1,5 +1,6 @@
 package com.dark.darknama.utils
 
+import android.content.Context
 import com.dark.darknama.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -30,6 +31,14 @@ object GoogleAuth {
     private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
     private const val USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
 
+    private const val SCOPES = "openid email profile " +
+        "https://www.googleapis.com/auth/drive.appdata " +
+        "https://www.googleapis.com/auth/youtube.readonly"
+    private const val PREFS = "launcher_google"
+
+    @Volatile private var cachedToken: String? = null
+    @Volatile private var cachedTokenExpiry = 0L
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS)
@@ -43,7 +52,7 @@ object GoogleAuth {
     suspend fun requestCode(): GoogleDeviceCode = withContext(Dispatchers.IO) {
         val body = FormBody.Builder()
             .add("client_id", BuildConfig.GOOGLE_CLIENT_ID)
-            .add("scope", "openid email profile")
+            .add("scope", SCOPES)
             .build()
         val json = post(DEVICE_CODE_URL, body)
         if (json.has("error")) error(json.optString("error_description", json.getString("error")))
@@ -57,7 +66,7 @@ object GoogleAuth {
     }
 
     /** Step 2: wait until the code is approved on another device. Returns null if it expired or was denied. */
-    suspend fun awaitProfile(code: GoogleDeviceCode): GoogleProfile? {
+    suspend fun awaitProfile(context: Context, code: GoogleDeviceCode): GoogleProfile? {
         var interval = code.intervalSeconds
         val deadline = System.currentTimeMillis() + code.expiresInSeconds * 1000L
         while (System.currentTimeMillis() < deadline) {
@@ -79,6 +88,13 @@ object GoogleAuth {
                 "" -> {
                     val token = result.optString("access_token")
                     if (token.isBlank()) return null
+                    result.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
+                        TokenStore.save(context, "google_refresh", it)
+                    }
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putString("scopes", result.optString("scope")).apply()
+                    cachedToken = token
+                    cachedTokenExpiry = System.currentTimeMillis() + result.optLong("expires_in", 3600) * 1000L - 60_000L
                     return withContext(Dispatchers.IO) { fetchProfile(token) }
                 }
                 "authorization_pending" -> Unit
@@ -87,6 +103,49 @@ object GoogleAuth {
             }
         }
         return null
+    }
+
+    /** Scopes the user actually approved (they can untick some on Google's consent screen). */
+    fun hasScope(context: Context, fragment: String): Boolean =
+        (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("scopes", "") ?: "").contains(fragment) &&
+            TokenStore.load(context, "google_refresh") != null
+
+    fun hasDrive(context: Context) = hasScope(context, "drive.appdata")
+    fun hasYouTube(context: Context) = hasScope(context, "youtube.readonly")
+
+    /** A valid access token from the stored refresh token, or null when signed out / revoked. Blocking. */
+    fun accessToken(context: Context): String? {
+        val now = System.currentTimeMillis()
+        cachedToken?.let { if (now < cachedTokenExpiry) return it }
+        val refresh = TokenStore.load(context, "google_refresh") ?: return null
+        return try {
+            val body = FormBody.Builder()
+                .add("client_id", BuildConfig.GOOGLE_CLIENT_ID)
+                .add("client_secret", BuildConfig.GOOGLE_CLIENT_SECRET)
+                .add("refresh_token", refresh)
+                .add("grant_type", "refresh_token")
+                .build()
+            val json = post(TOKEN_URL, body)
+            val token = json.optString("access_token")
+            if (token.isBlank()) {
+                // The user revoked access or the test-mode token expired: forget it.
+                if (json.optString("error") == "invalid_grant") signOut(context)
+                null
+            } else {
+                cachedToken = token
+                cachedTokenExpiry = now + json.optLong("expires_in", 3600) * 1000L - 60_000L
+                token
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun signOut(context: Context) {
+        cachedToken = null
+        cachedTokenExpiry = 0L
+        TokenStore.clear(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
     private fun fetchProfile(accessToken: String): GoogleProfile? = try {

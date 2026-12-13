@@ -16,6 +16,10 @@
 
     <!-- Lets the launcher list installed apps (TV and regular launcher entries). -->
     <queries>
+        <!-- SmartTube (plays the YouTube row) and Gemini -->
+        <package android:name="com.teamsmart.videomanager.tv" />
+        <package android:name="com.liskovsoft.smarttubetv.beta" />
+        <package android:name="com.google.android.apps.bard" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
