@@ -1,0 +1,1699 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index f5503fb..80c5e83 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -16,6 +16,10 @@
+ 
+     <!-- Lets the launcher list installed apps (TV and regular launcher entries). -->
+     <queries>
++        <!-- SmartTube (plays the YouTube row) and Gemini -->
++        <package android:name="com.teamsmart.videomanager.tv" />
++        <package android:name="com.liskovsoft.smarttubetv.beta" />
++        <package android:name="com.google.android.apps.bard" />
+         <intent>
+             <action android:name="android.intent.action.MAIN" />
+             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+diff --git a/app/src/main/java/com/dark/darknama/MainActivity.kt b/app/src/main/java/com/dark/darknama/MainActivity.kt
+index 2635fc1..81f6672 100644
+--- a/app/src/main/java/com/dark/darknama/MainActivity.kt
++++ b/app/src/main/java/com/dark/darknama/MainActivity.kt
+@@ -162,9 +162,22 @@ fun MainApp() {
+         }
+     }
+ 
+-    // Save theme settings when they change
++    // Save theme settings when they change (and mirror them to Google Drive when signed in)
+     LaunchedEffect(themeSettings) {
+         themeManager.saveThemeSettings(themeSettings)
++        com.dark.darknama.utils.CloudSync.schedulePush(context)
++    }
++    // Settings restored from the Google account: reload the look.
++    LaunchedEffect(com.dark.darknama.utils.CloudSync.restored) {
++        if (com.dark.darknama.utils.CloudSync.restored > 0) themeSettings = themeManager.loadThemeSettings()
++    }
++    // Online wallpapers change about once a day.
++    LaunchedEffect(themeSettings.wallpaperSource) {
++        val source = themeSettings.wallpaperSource
++        if (com.dark.darknama.utils.OnlineWallpaper.isDue(context, source) &&
++            com.dark.darknama.utils.OnlineWallpaper.fetch(context, source)) {
++            themeSettings = themeSettings.copy(wallpaperVersion = System.currentTimeMillis())
++        }
+     }
+     
+     DarkNamaTheme(themeSettings, fontSettings) {
+diff --git a/app/src/main/java/com/dark/darknama/data/model/HomeSlide.kt b/app/src/main/java/com/dark/darknama/data/model/HomeSlide.kt
+index b7cba8c..a242dec 100644
+--- a/app/src/main/java/com/dark/darknama/data/model/HomeSlide.kt
++++ b/app/src/main/java/com/dark/darknama/data/model/HomeSlide.kt
+@@ -23,6 +23,18 @@ sealed interface HomeSlide {
+         override val summary = movie.description
+     }
+ 
++    /** A YouTube suggestion shown as a banner (played in SmartTube). */
++    data class VideoSlide(val video: com.dark.darknama.utils.YouTubeVideo) : HomeSlide {
++        override val key = "yt:${video.id}"
++        override val title = video.title
++        override val backdrop = video.thumbnail
++        override val imdb = 0.0
++        override val poster = video.thumbnail
++        override val year = 0
++        override val genres = listOf(video.channel).filter { it.isNotBlank() }
++        override val summary = video.description.take(180)
++    }
++
+     data class SeriesSlide(val series: Series) : HomeSlide {
+         override val key = "series:${series.id}"
+         override val title = series.title
+diff --git a/app/src/main/java/com/dark/darknama/screens/BannerSourceDialog.kt b/app/src/main/java/com/dark/darknama/screens/BannerSourceDialog.kt
+new file mode 100644
+index 0000000..04eadcb
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/screens/BannerSourceDialog.kt
+@@ -0,0 +1,88 @@
++package com.dark.darknama.screens
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import com.dark.darknama.R
++import com.dark.darknama.utils.GoogleAuth
++import com.dark.darknama.utils.HomeSettings
++
++/** Chooses where the hero slider's banners come from. */
++@Composable
++fun BannerSourceDialog(onDismiss: () -> Unit) {
++    val context = LocalContext.current
++    var selected by remember { mutableStateOf(HomeSettings.bannerSource(context)) }
++    val signedIn = remember { GoogleAuth.hasYouTube(context) }
++    val shape = RoundedCornerShape(14.dp)
++    val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f),
++        Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.25f)))
++
++    @Composable
++    fun Option(source: HomeSettings.BannerSource, label: Int, needsYouTube: Boolean) {
++        val enabled = !needsYouTube || signedIn
++        val isSelected = selected == source
++        Text(
++            (if (isSelected) "●  " else "○  ") + stringResource(label),
++            color = if (enabled) Color.White else Color.White.copy(alpha = 0.4f),
++            fontSize = 16.sp,
++            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
++            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
++                .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
++                .clickable(enabled = enabled) {
++                    HomeSettings.setBannerSource(context, source)
++                    selected = source
++                }.padding(horizontal = 14.dp, vertical = 12.dp)
++        )
++    }
++
++    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
++        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
++            Column(
++                Modifier.width(560.dp).clip(shape).background(Color(0xFF17110D).copy(alpha = 0.94f))
++                    .border(1.dp, rim, shape).padding(24.dp),
++                verticalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                Text(stringResource(R.string.settings_banner_source_title), color = Color.White,
++                    fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
++                Option(HomeSettings.BannerSource.LATEST, R.string.banner_source_latest, false)
++                Option(HomeSettings.BannerSource.YOUTUBE_SUGGESTED, R.string.banner_source_youtube, true)
++                Option(HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS, R.string.banner_source_subs, true)
++                // Google TV's own suggestions cannot be read by other apps (Android keeps them private).
++                Text("○  " + stringResource(R.string.banner_source_googletv), color = Color.White.copy(alpha = 0.35f),
++                    fontSize = 16.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
++                Text(stringResource(R.string.banner_source_note), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
++                if (!signedIn) {
++                    Text(stringResource(R.string.banner_source_signin), color = Color(0xFFFFB46B), fontSize = 13.sp)
++                }
++                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+index c0d91c8..6b899c5 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+@@ -68,6 +68,9 @@ import com.dark.darknama.navigation.tvFocusItem
+ import com.dark.darknama.data.model.HomeSlide
+ import com.dark.darknama.ui.home.HomeBannerViewModel
+ import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
++import com.dark.darknama.utils.CloudSync
++import com.dark.darknama.utils.HomeSettings
++import com.dark.darknama.utils.YouTubeFeed
+ import com.dark.darknama.ui.theme.LocalVisualStyle
+ import com.dark.darknama.ui.theme.VisualStyle
+ import com.dark.darknama.ui.theme.glassBorder
+@@ -82,6 +85,8 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+     val context = LocalContext.current
+     val isTv = remember(context) { DeviceUtils.isTv(context) }
+     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
++    // The slider source (latest / YouTube) can change in Settings or arrive from the cloud copy.
++    LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
+     if (isTv) {
+         TvHomeBanner(viewModel)
+         return
+@@ -89,7 +94,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+     BoxWithConstraints(Modifier.fillMaxWidth()) {
+         val bannerPadding = if (isTv) maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2) else 16.dp
+         val bannerHeight = if (isTv) (maxWidth - bannerPadding * 2) * (7f / 16f) else 296.dp
+-        val slides = viewModel.slides
++        val slides = viewModel.heroSlides
+         when {
+             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(bannerHeight, bannerPadding)
+             viewModel.hasError && slides.isEmpty() -> {
+@@ -154,6 +159,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+                                         StorageUtils.saveSeriesToFile(context, slide.series)
+                                         navController?.navigate("single_series/${slide.series.id}")
+                                     }
++                                    is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
+                                 }
+                             }, modifier = Modifier.tvFocusItem("banner-details-${slide.key}")
+                                 .onFocusChanged {
+@@ -181,7 +187,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+                                     overflow = TextOverflow.Ellipsis, color = Color.White)
+                                 Row(verticalAlignment = Alignment.CenterVertically,
+                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                                    Text(stringResource(if (slide is HomeSlide.MovieSlide) R.string.movies else R.string.series),
++                                    Text(stringResource(slideTypeLabel(slide)),
+                                         style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                     if (slide.imdb > 0) {
+                                         Icon(Icons.Default.Star, contentDescription = null,
+@@ -234,7 +240,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+ /** Decorative TV carousel: it never enters the D-pad focus tree. */
+ @Composable
+ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+-    val slides = viewModel.slides
++    val slides = viewModel.heroSlides
+     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+     val adaptive = LocalAdaptiveBackdrop.current
+     BoxWithConstraints(Modifier.fillMaxWidth()) {
+@@ -289,7 +295,7 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+                                         overflow = TextOverflow.Ellipsis, color = Color.White)
+                                     Row(verticalAlignment = Alignment.CenterVertically,
+                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                                        Text(stringResource(if (slide is HomeSlide.MovieSlide) R.string.movies else R.string.series),
++                                        Text(stringResource(slideTypeLabel(slide)),
+                                             style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                         if (slide.imdb > 0) {
+                                             Icon(Icons.Default.Star, contentDescription = null,
+@@ -336,3 +342,10 @@ private fun BannerShimmer(height: Dp, horizontalPadding: Dp) {
+             scheme.onSurface.copy(alpha = 0.16f), scheme.surfaceVariant),
+             start = Offset(offset, 0f), end = Offset(offset + 340f, 320f))))
+ }
++
++/** The small type label on a slide: Movies, Series or YouTube. */
++internal fun slideTypeLabel(slide: HomeSlide): Int = when (slide) {
++    is HomeSlide.MovieSlide -> R.string.movies
++    is HomeSlide.SeriesSlide -> R.string.series
++    is HomeSlide.VideoSlide -> R.string.home_youtube
++}
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+index 5964687..a9dab2e 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+@@ -84,6 +84,10 @@ import com.dark.darknama.ui.home.HomeBannerViewModel
+ import com.dark.darknama.utils.InstalledApps
+ import com.dark.darknama.utils.LauncherApp
+ import com.dark.darknama.utils.StorageUtils
++import com.dark.darknama.utils.YouTubeFeed
++import com.dark.darknama.utils.YouTubeVideo
++import com.dark.darknama.utils.GoogleAuth
++import com.dark.darknama.utils.CloudSync
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.withContext
+@@ -104,6 +108,15 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+     val resumes = rememberResumeCount()
+     val apps = rememberLauncherApps(resumes)
+     val slides = bannerViewModel.slides
++    // YouTube rows (official API via your Google account; videos play in SmartTube).
++    val signedInYouTube = remember(resumes, CloudSync.restored) { GoogleAuth.hasYouTube(context) }
++    val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
++    val suggestedVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
++        value = if (signedInYouTube) YouTubeFeed.trending(context) else emptyList()
++    }
++    val subscriptionVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
++        value = if (signedInYouTube) YouTubeFeed.subscriptions(context) else emptyList()
++    }
+     // Unfinished titles, most recent first; reloaded after returning from the player.
+     val history = remember(resumes) {
+         StorageUtils.loadPlaybackHistory(context).filterNot { it.isFinished }
+@@ -120,6 +133,19 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+             item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
+             if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
+             if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
++            item(key = "home-yt-recent") {
++                VideoRow(stringResource(R.string.home_yt_recent), "recent", recentVideos) { OpenSmartTubeTile() }
++            }
++            if (signedInYouTube) {
++                if (suggestedVideos.isNotEmpty()) item(key = "home-yt-suggested") {
++                    VideoRow(stringResource(R.string.home_yt_suggested), "suggested", suggestedVideos)
++                }
++                if (subscriptionVideos.isNotEmpty()) item(key = "home-yt-subs") {
++                    VideoRow(stringResource(R.string.home_yt_subscriptions), "subs", subscriptionVideos)
++                }
++            } else {
++                item(key = "home-yt-connect") { ConnectYouTubeRow() }
++            }
+             item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
+         }
+         if (showLibrary) AppLibraryDialog(apps) { showLibrary = false }
+@@ -227,6 +253,109 @@ private fun ContinueCard(entry: PlaybackRecord, onClick: () -> Unit) {
+     }
+ }
+ 
++@Composable
++private fun VideoRow(
++    title: String,
++    rowKey: String,
++    videos: List<YouTubeVideo>,
++    leading: (@Composable () -> Unit)? = null
++) {
++    val context = LocalContext.current
++    Column {
++        SectionTitle(title)
++        LazyRow(
++            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
++            horizontalArrangement = Arrangement.spacedBy(16.dp)
++        ) {
++            if (leading != null) item(key = "lead") { leading() }
++            items(videos, key = { it.id }) { video ->
++                VideoCard(video, "home-yt-$rowKey-${video.id}") { YouTubeFeed.open(context, video) }
++            }
++        }
++    }
++}
++
++/** 16:9 video thumbnail in a glass frame, like the poster cards but landscape. */
++@Composable
++private fun VideoCard(video: YouTubeVideo, focusKey: String, onClick: () -> Unit) {
++    val interaction = remember { MutableInteractionSource() }
++    val focused by interaction.collectIsFocusedAsState()
++    val adaptive = LocalAdaptiveBackdrop.current
++    DisposableEffect(focused, video.thumbnail) {
++        if (focused) adaptive?.focusedUrl = video.thumbnail
++        onDispose { adaptive?.let { if (it.focusedUrl == video.thumbnail) it.focusedUrl = null } }
++    }
++    val frame = RoundedCornerShape(20.dp)
++    val inner = RoundedCornerShape(16.dp)
++    Box(
++        modifier = Modifier.tvFocusItem(focusKey).width(240.dp)
++            .goldFocus(focused, frame, scaleOnFocus = true)
++            .clip(frame).background(Color.White.copy(alpha = 0.09f)).border(1.2.dp, cardRim, frame)
++            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
++            .padding(4.dp)
++    ) {
++        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(inner).background(Color.Black.copy(alpha = 0.25f))) {
++            AsyncImage(model = video.thumbnail, contentDescription = video.title,
++                contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
++            Box(Modifier.matchParentSize().background(cardScrim))
++            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
++                Text(video.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
++                    maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
++                if (video.channel.isNotBlank()) {
++                    Text(video.channel, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1,
++                        overflow = TextOverflow.Ellipsis)
++                }
++            }
++        }
++    }
++}
++
++/** First tile of the YouTube row: jump straight into SmartTube. */
++@Composable
++private fun OpenSmartTubeTile() {
++    val context = LocalContext.current
++    val interaction = remember { MutableInteractionSource() }
++    val focused by interaction.collectIsFocusedAsState()
++    val installed = remember { YouTubeFeed.smartTubePackage(context) != null }
++    val frame = RoundedCornerShape(20.dp)
++    Column(
++        modifier = Modifier.tvFocusItem("home-yt-open").width(240.dp).aspectRatio(16f / 9f)
++            .goldFocus(focused, frame, scaleOnFocus = true)
++            .clip(frame).background(Color.White.copy(alpha = 0.12f)).border(1.2.dp, cardRim, frame)
++            .clickable(interactionSource = interaction, indication = null) { YouTubeFeed.openSmartTube(context) },
++        horizontalAlignment = Alignment.CenterHorizontally,
++        verticalArrangement = Arrangement.Center
++    ) {
++        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White,
++            modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFFF3D3D)).padding(6.dp))
++        Spacer(Modifier.height(8.dp))
++        Text(stringResource(if (installed) R.string.home_open_smarttube else R.string.smarttube_missing),
++            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
++    }
++}
++
++/** Shown while no Google account with YouTube access is connected. */
++@Composable
++private fun ConnectYouTubeRow() {
++    val interaction = remember { MutableInteractionSource() }
++    val focused by interaction.collectIsFocusedAsState()
++    val frame = RoundedCornerShape(16.dp)
++    Column {
++        SectionTitle(stringResource(R.string.home_yt_suggested))
++        Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
++            Text(
++                stringResource(R.string.home_yt_connect),
++                color = Color.White, fontSize = 14.sp,
++                modifier = Modifier.tvFocusItem("home-yt-connect").width(420.dp)
++                    .goldFocus(focused, frame)
++                    .clip(frame).background(Color.White.copy(alpha = 0.10f)).border(1.2.dp, cardRim, frame)
++                    .clickable(interactionSource = interaction, indication = null) { HomeEvents.requestProfile() }
++                    .padding(16.dp)
++            )
++        }
++    }
++}
++
+ @Composable
+ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController) {
+     val context = LocalContext.current
+@@ -240,7 +369,7 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
+                 CompactPosterCard(
+                     title = slide.title, image = slide.poster, imdb = slide.imdb, year = slide.year,
+                     typeLabel = stringResource(
+-                        if (slide is HomeSlide.MovieSlide) R.string.card_movie else R.string.card_series),
++                        if (slide is HomeSlide.SeriesSlide) R.string.card_series else R.string.card_movie),
+                     onClick = {
+                         when (slide) {
+                             is HomeSlide.MovieSlide -> {
+@@ -251,6 +380,7 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
+                                 StorageUtils.saveSeriesToFile(context, slide.series)
+                                 navController.navigate("single_series/${slide.series.id}")
+                             }
++                            is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
+                         }
+                     },
+                     modifier = Modifier.width(150.dp),
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+index c0a50be..789629b 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Apps
++import androidx.compose.material.icons.filled.AutoAwesome
+ import androidx.compose.material.icons.filled.Favorite
+ import androidx.compose.material.icons.filled.LiveTv
+ import androidx.compose.material.icons.filled.Movie
+@@ -64,6 +65,8 @@ import coil.compose.AsyncImage
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.launch
++import com.dark.darknama.utils.CloudSync
++import com.dark.darknama.utils.GeminiLauncher
+ import com.dark.darknama.utils.GoogleAuth
+ import com.dark.darknama.utils.GoogleDeviceCode
+ import androidx.compose.ui.window.Dialog
+@@ -87,6 +90,13 @@ import java.util.Calendar
+ import java.util.Date
+ import java.util.Locale
+ 
++/** Lets rows ask the top bar to open the profile / sign-in dialog. */
++object HomeEvents {
++    var profileRequests by mutableIntStateOf(0)
++        private set
++    fun requestProfile() { profileRequests++ }
++}
++
+ /**
+  * Launcher header: profile shortcut, greeting, clock, date and weather on the left; minimal
+  * icon shortcuts (browse, search, apps, notifications, settings) on the right.
+@@ -99,6 +109,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+     val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
+     var showProfile by remember { mutableStateOf(false) }
+     var showNotifications by remember { mutableStateOf(false) }
++    LaunchedEffect(HomeEvents.profileRequests) { if (HomeEvents.profileRequests > 0) showProfile = true }
+     var focusedLabel by remember { mutableStateOf<String?>(null) }
+     val updates: UpdateViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+     val updateState by updates.state.collectAsState()
+@@ -158,6 +169,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+                         val apps = stringResource(R.string.home_all_apps)
+                         val notifications = stringResource(R.string.notifications_title)
+                         val settings = stringResource(R.string.settings)
++                        val gemini = stringResource(R.string.gemini)
+                         MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
+                         MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
+                         MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
+@@ -167,6 +179,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+                         MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
+                         MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                             track(notifications), badge = updateState.release != null) { showNotifications = true }
++                        MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+                         MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                     }
+                     // The focused shortcut's name hangs under the icons without moving them.
+@@ -323,9 +336,10 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+             try {
+                 val deviceCode = GoogleAuth.requestCode()
+                 code = deviceCode
+-                val profile = GoogleAuth.awaitProfile(deviceCode)
++                val profile = GoogleAuth.awaitProfile(context, deviceCode)
+                 if (profile != null) {
+                     ProfileStore.saveGoogle(context, profile)
++                    CloudSync.onSignedIn(context)
+                     onChanged()
+                     tick++
+                 } else {
+@@ -359,7 +373,18 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+                     Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                 }
+             }
++            Text(stringResource(if (GoogleAuth.hasDrive(context)) R.string.profile_sync_on else R.string.profile_sync_resign),
++                color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
++            message?.let { Text(it, color = Color(0xFFB9F6CA), fontSize = 13.sp) }
+             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                if (GoogleAuth.hasDrive(context)) {
++                    Button(onClick = {
++                        scope.launch {
++                            val ok = withContext(Dispatchers.IO) { CloudSync.push(context) }
++                            message = context.getString(if (ok) R.string.profile_sync_done else R.string.profile_google_failed)
++                        }
++                    }) { Text(stringResource(R.string.profile_sync_now)) }
++                }
+                 Button(onClick = {
+                     ProfileStore.signOutGoogle(context)
+                     onChanged()
+diff --git a/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt b/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt
+index 1b48700..04ec18f 100644
+--- a/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt
++++ b/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt
+@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
+ import com.dark.darknama.R
+ import com.dark.darknama.data.model.HomeSlide
+ import com.dark.darknama.ui.theme.glassBorder
++import com.dark.darknama.utils.BackdropBlur
+ import com.dark.darknama.utils.PosterCutout
+ import androidx.compose.ui.res.stringResource
+ import java.util.Locale
+@@ -85,14 +86,19 @@ fun LiquidHeroSlide(
+     Box(modifier) {
+         Box(Modifier.matchParentSize().clip(panel).glassBorder(panel)
+             .background(Color.Black.copy(alpha = 0.30f))) {
+-            // Blurred on purpose: the artwork is decoded at a tiny size and smoothly scaled up, which
+-            // looks like a heavy blur but costs almost nothing (a real blur filter is too slow on TV chips).
+-            val blurredBackdrop = remember(slide.backdrop) {
+-                ImageRequest.Builder(context).data(slide.backdrop).size(176, 99).crossfade(false).build()
++            // A real Gaussian blur of a 640x360 copy, computed once off the UI thread and cached;
++            // it fades in when ready, so there is never a blocky or half-sharp frame.
++            val blurred by produceState<android.graphics.Bitmap?>(null, slide.backdrop) {
++                value = BackdropBlur.get(context, slide.backdrop)
++            }
++            val blurredImage = remember(blurred) { blurred?.asImageBitmap() }
++            val blurAlpha by animateFloatAsState(if (blurredImage != null) 0.95f else 0f,
++                animationSpec = tween(durationMillis = 350), label = "hero-blur")
++            blurredImage?.let {
++                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop,
++                    alpha = blurAlpha, filterQuality = FilterQuality.High,
++                    modifier = Modifier.matchParentSize())
+             }
+-            AsyncImage(model = blurredBackdrop, contentDescription = null,
+-                contentScale = ContentScale.Crop, alpha = 0.9f, filterQuality = FilterQuality.Medium,
+-                modifier = Modifier.matchParentSize())
+             // One overlay: dark on the left for text, opening up on the right, darker at the foot.
+             Box(Modifier.matchParentSize().drawBehind {
+                 drawRect(Brush.horizontalGradient(
+@@ -157,7 +163,7 @@ fun LiquidHeroSlide(
+                         tint = Color(0xFFFFCA28), modifier = Modifier.size(13.dp))
+                     Text(String.format(Locale.getDefault(), "%.1f", slide.imdb),
+                         color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+-                    Text(stringResource(if (slide is HomeSlide.MovieSlide) R.string.movies else R.string.series),
++                    Text(stringResource(slideTypeLabel(slide)),
+                         color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                 }
+             }
+diff --git a/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt b/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt
+index 0d11634..0ae637a 100644
+--- a/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt
+@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Check
+ import androidx.compose.material.icons.filled.Download
+ import androidx.compose.material.icons.filled.Cloud
++import com.dark.darknama.utils.HomeSettings
+ import com.dark.darknama.utils.WeatherRepository
+ import androidx.compose.material.icons.filled.Dns
+ import androidx.compose.material.icons.filled.Favorite
+@@ -110,6 +111,7 @@ fun SettingsScreen(
+ 
+     var showResetDialog by remember { mutableStateOf(false) }
+     var showWeatherCity by remember { mutableStateOf(false) }
++    var showBannerSource by remember { mutableStateOf(false) }
+     var showClearWatchedEpisodesDialog by remember { mutableStateOf(false) }
+ 
+     // Reset all settings to defaults
+@@ -258,6 +260,22 @@ fun SettingsScreen(
+             Spacer(modifier = Modifier.height(12.dp))
+         }
+ 
++        // ---------- Home slider source ----------
++        item(key = "settings-banner-source") {
++            SettingsNavigationCard(
++                icon = Icons.Default.Cloud,
++                title = stringResource(R.string.settings_banner_source_title),
++                summary = stringResource(when (HomeSettings.bannerSource(context)) {
++                    HomeSettings.BannerSource.LATEST -> R.string.banner_source_latest
++                    HomeSettings.BannerSource.YOUTUBE_SUGGESTED -> R.string.banner_source_youtube
++                    HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS -> R.string.banner_source_subs
++                }),
++                onClick = { showBannerSource = true },
++                modifier = Modifier.tvFocusItem("settings-banner-source")
++            )
++            Spacer(modifier = Modifier.height(12.dp))
++        }
++
+         // ---------- Weather card location ----------
+         item(key = "settings-weather") {
+             SettingsNavigationCard(
+@@ -387,6 +405,7 @@ fun SettingsScreen(
+ 
+     // ---------- Dialogs ----------
+     if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
++    if (showBannerSource) BannerSourceDialog(onDismiss = { showBannerSource = false })
+ 
+     if (showResetDialog) {
+         AlertDialog(
+diff --git a/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt b/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt
+index 6cf3f20..f789ef1 100644
+--- a/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt
+@@ -42,7 +42,9 @@ import com.dark.darknama.ui.theme.ThemeManager
+ import com.dark.darknama.ui.theme.ThemeMode
+ import com.dark.darknama.ui.theme.ThemeSettings
+ import com.dark.darknama.ui.theme.VisualStyle
++import com.dark.darknama.ui.theme.WallpaperSource
+ import com.dark.darknama.ui.theme.WallpaperStore
++import com.dark.darknama.utils.OnlineWallpaper
+ import com.dark.darknama.utils.PosterCutout
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.launch
+@@ -81,7 +83,8 @@ fun ThemeSettingsScreen(
+     ) { uri ->
+         if (uri != null) scope.launch {
+             val saved = withContext(Dispatchers.IO) { WallpaperStore.import(context, uri) }
+-            if (saved) update(themeSettings.copy(wallpaperVersion = System.currentTimeMillis()))
++            if (saved) update(themeSettings.copy(wallpaperVersion = System.currentTimeMillis(),
++                wallpaperSource = WallpaperSource.LOCAL))
+             else Toast.makeText(context, R.string.wallpaper_failed, Toast.LENGTH_SHORT).show()
+         }
+     }
+@@ -165,6 +168,49 @@ fun ThemeSettingsScreen(
+                         }
+                     )
+                 }
++                // Online wallpapers (no account needed): downloaded once, refreshed about daily.
++                item(key = "theme-wallpaper-online-title") {
++                    Spacer(modifier = Modifier.height(8.dp))
++                    SettingsSectionTitle(stringResource(R.string.wallpaper_online_title))
++                }
++                listOf(
++                    WallpaperSource.BING to R.string.wallpaper_source_bing,
++                    WallpaperSource.WALLHAVEN to R.string.wallpaper_source_wallhaven,
++                    WallpaperSource.PICSUM to R.string.wallpaper_source_picsum
++                ).forEach { (source, label) ->
++                    item(key = "theme-wallpaper-$source") {
++                        SettingsOptionRow(
++                            label = stringResource(label),
++                            isSelected = themeSettings.wallpaperSource == source,
++                            onSelect = {
++                                update(themeSettings.copy(wallpaperSource = source))
++                                scope.launch {
++                                    val ok = OnlineWallpaper.fetch(context, source)
++                                    if (ok) update(themeSettings.copy(wallpaperSource = source,
++                                        wallpaperVersion = System.currentTimeMillis()))
++                                    else Toast.makeText(context, R.string.wallpaper_online_failed,
++                                        Toast.LENGTH_SHORT).show()
++                                }
++                            }
++                        )
++                    }
++                }
++                if (themeSettings.wallpaperSource.isOnline) {
++                    item(key = "theme-wallpaper-refresh") {
++                        SettingsOptionRow(
++                            label = stringResource(R.string.wallpaper_online_refresh),
++                            isSelected = false,
++                            onSelect = {
++                                scope.launch {
++                                    val ok = OnlineWallpaper.fetch(context, themeSettings.wallpaperSource)
++                                    if (ok) update(themeSettings.copy(wallpaperVersion = System.currentTimeMillis()))
++                                    else Toast.makeText(context, R.string.wallpaper_online_failed,
++                                        Toast.LENGTH_SHORT).show()
++                                }
++                            }
++                        )
++                    }
++                }
+                 if (themeSettings.wallpaperVersion != 0L) {
+                     item(key = "theme-wallpaper-remove") {
+                         SettingsOptionRow(
+@@ -172,7 +218,8 @@ fun ThemeSettingsScreen(
+                             isSelected = false,
+                             onSelect = {
+                                 WallpaperStore.clear(context)
+-                                update(themeSettings.copy(wallpaperVersion = 0L))
++                                update(themeSettings.copy(wallpaperVersion = 0L,
++                                    wallpaperSource = WallpaperSource.LOCAL))
+                             }
+                         )
+                     }
+diff --git a/app/src/main/java/com/dark/darknama/ui/home/HomeBannerViewModel.kt b/app/src/main/java/com/dark/darknama/ui/home/HomeBannerViewModel.kt
+index be6d276..70eb72f 100644
+--- a/app/src/main/java/com/dark/darknama/ui/home/HomeBannerViewModel.kt
++++ b/app/src/main/java/com/dark/darknama/ui/home/HomeBannerViewModel.kt
+@@ -16,6 +16,9 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
+ 
+     var slides by mutableStateOf<List<HomeSlide>>(emptyList())
+         private set
++    /** What the hero slider shows: the latest releases, or YouTube suggestions (see Settings). */
++    var heroSlides by mutableStateOf<List<HomeSlide>>(emptyList())
++        private set
+     var isLoading by mutableStateOf(true)
+         private set
+     var hasError by mutableStateOf(false)
+@@ -30,6 +33,8 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
+             hasError = false
+             try {
+                 slides = repository.latest()
++                if (heroSlides.isEmpty()) heroSlides = slides
++                refreshHero()
+             } catch (cancelled: CancellationException) {
+                 throw cancelled
+             } catch (_: Exception) {
+@@ -39,4 +44,19 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
+             }
+         }
+     }
++
++    /** Rebuilds [heroSlides] for the current source; falls back to the latest releases. */
++    fun refreshHero() {
++        val app = getApplication<Application>()
++        viewModelScope.launch {
++            val fromYouTube = when (com.dark.darknama.utils.HomeSettings.bannerSource(app)) {
++                com.dark.darknama.utils.HomeSettings.BannerSource.LATEST -> emptyList()
++                com.dark.darknama.utils.HomeSettings.BannerSource.YOUTUBE_SUGGESTED ->
++                    com.dark.darknama.utils.YouTubeFeed.trending(app)
++                com.dark.darknama.utils.HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS ->
++                    com.dark.darknama.utils.YouTubeFeed.subscriptions(app)
++            }.take(8).map { HomeSlide.VideoSlide(it) }
++            heroSlides = fromYouTube.ifEmpty { slides }
++        }
++    }
+ }
+diff --git a/app/src/main/java/com/dark/darknama/ui/theme/ThemeManager.kt b/app/src/main/java/com/dark/darknama/ui/theme/ThemeManager.kt
+index dafebd5..e32e089 100644
+--- a/app/src/main/java/com/dark/darknama/ui/theme/ThemeManager.kt
++++ b/app/src/main/java/com/dark/darknama/ui/theme/ThemeManager.kt
+@@ -19,6 +19,7 @@ class ThemeManager(private val context: Context) {
+             putInt("secondary_color", supportedThemeColor(settings.secondaryColor).toArgb())
+             putString("visual_style", settings.style.name)
+             putLong("wallpaper_version", settings.wallpaperVersion)
++            putString("wallpaper_source", settings.wallpaperSource.name)
+             putFloat("wallpaper_blur", settings.wallpaperBlur.coerceIn(0f, 1f))
+             putFloat("glass_transparency", settings.glassTransparency.coerceIn(0f, 1f))
+         }
+@@ -58,6 +59,7 @@ class ThemeManager(private val context: Context) {
+             secondaryColor = secondary,
+             style = VisualStyle.fromStored(prefs.getString("visual_style", null)),
+             wallpaperVersion = prefs.getLong("wallpaper_version", 0L),
++            wallpaperSource = WallpaperSource.fromStored(prefs.getString("wallpaper_source", null)),
+             wallpaperBlur = prefs.getFloat("wallpaper_blur", 0.35f).coerceIn(0f, 1f),
+             glassTransparency = prefs.getFloat("glass_transparency", 0.5f).coerceIn(0f, 1f)
+         )
+diff --git a/app/src/main/java/com/dark/darknama/ui/theme/ThemeSettings.kt b/app/src/main/java/com/dark/darknama/ui/theme/ThemeSettings.kt
+index 90ab75e..1df3c0f 100644
+--- a/app/src/main/java/com/dark/darknama/ui/theme/ThemeSettings.kt
++++ b/app/src/main/java/com/dark/darknama/ui/theme/ThemeSettings.kt
+@@ -13,6 +13,8 @@ data class ThemeSettings(
+     val style: VisualStyle = VisualStyle.LIQUID_GLASS,
+     /** 0 = no custom wallpaper; otherwise the time the wallpaper file was written (cache key). */
+     val wallpaperVersion: Long = 0L,
++    /** Where the wallpaper comes from: your own photo, or a daily online one. */
++    val wallpaperSource: WallpaperSource = WallpaperSource.LOCAL,
+     /** 0f (sharp) .. 1f (very soft) blur applied to the wallpaper behind the glass. */
+     val wallpaperBlur: Float = 0.35f,
+     /** 0f (almost solid) .. 1f (very clear) glass panels. */
+@@ -23,6 +25,16 @@ enum class ThemeMode {
+     LIGHT, DARK, SYSTEM
+ }
+ 
++enum class WallpaperSource {
++    LOCAL, BING, WALLHAVEN, PICSUM;
++
++    val isOnline: Boolean get() = this != LOCAL
++
++    companion object {
++        fun fromStored(value: String?): WallpaperSource = entries.firstOrNull { it.name == value } ?: LOCAL
++    }
++}
++
+ enum class VisualStyle {
+     DEFAULT, GLASS, NEON_GLASS, LIQUID_GLASS;
+ 
+diff --git a/app/src/main/java/com/dark/darknama/utils/BackdropBlur.kt b/app/src/main/java/com/dark/darknama/utils/BackdropBlur.kt
+new file mode 100644
+index 0000000..c1757dd
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/BackdropBlur.kt
+@@ -0,0 +1,105 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.os.Process
++import android.util.LruCache
++import androidx.core.graphics.drawable.toBitmap
++import coil.imageLoader
++import coil.request.ImageRequest
++import coil.request.SuccessResult
++import kotlinx.coroutines.asCoroutineDispatcher
++import kotlinx.coroutines.withContext
++import java.util.concurrent.Executors
++import kotlin.math.max
++import kotlin.math.min
++
++/**
++ * A real Gaussian blur of a high-resolution copy of the artwork, computed once per image off the
++ * UI thread (three box-blur passes approximate a Gaussian closely) and kept in memory. Drawing
++ * the finished bitmap costs nothing, so the hero can be as blurry as we like on a weak TV chip.
++ */
++object BackdropBlur {
++    private const val WIDTH = 640
++    private const val HEIGHT = 360
++    /** Gaussian sigma in pixels of the 640x360 copy (~3.5% of the width: a deep, creamy blur). */
++    private const val SIGMA = 22f
++
++    private val cache = LruCache<String, Bitmap>(10)
++    private val worker = Executors.newSingleThreadExecutor { task ->
++        Thread {
++            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
++            task.run()
++        }.apply { name = "backdrop-blur" }
++    }.asCoroutineDispatcher()
++
++    suspend fun get(context: Context, url: String): Bitmap? {
++        if (url.isBlank()) return null
++        cache.get(url)?.let { return it }
++        val app = context.applicationContext
++        return withContext(worker) {
++            cache.get(url)?.let { return@withContext it }
++            val source = try {
++                val request = ImageRequest.Builder(app).data(url).size(WIDTH, HEIGHT)
++                    .allowHardware(false).bitmapConfig(Bitmap.Config.ARGB_8888).build()
++                (app.imageLoader.execute(request) as? SuccessResult)?.drawable?.toBitmap()
++            } catch (_: Throwable) {
++                null
++            } ?: return@withContext null
++            val blurred = try { gaussian(source) } catch (_: Throwable) { null }
++            if (blurred != null) cache.put(url, blurred)
++            blurred
++        }
++    }
++
++    private fun gaussian(src: Bitmap): Bitmap {
++        val w = src.width
++        val h = src.height
++        val px = IntArray(w * h)
++        src.getPixels(px, 0, w, 0, 0, w, h)
++        // Box width for 3 passes: sqrt(12*sigma^2/3 + 1); radius is half of it.
++        val radius = max(1, ((Math.sqrt(12.0 * SIGMA * SIGMA / 3.0 + 1.0) - 1.0) / 2.0).toInt())
++        val channels = Array(3) { c ->
++            val shift = 16 - 8 * c
++            IntArray(w * h) { (px[it] shr shift) and 0xFF }
++        }
++        val tmp = IntArray(w * h)
++        for (channel in channels) {
++            repeat(3) {
++                boxH(channel, tmp, w, h, radius)
++                boxV(tmp, channel, w, h, radius)
++            }
++        }
++        for (i in px.indices) {
++            px[i] = (0xFF shl 24) or (channels[0][i] shl 16) or (channels[1][i] shl 8) or channels[2][i]
++        }
++        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
++        out.setPixels(px, 0, w, 0, 0, w, h)
++        return out
++    }
++
++    private fun boxH(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
++        val size = 2 * r + 1
++        for (y in 0 until h) {
++            val row = y * w
++            var sum = 0
++            for (k in -r..r) sum += src[row + min(w - 1, max(0, k))]
++            for (x in 0 until w) {
++                dst[row + x] = sum / size
++                sum += src[row + min(w - 1, x + r + 1)] - src[row + max(0, x - r)]
++            }
++        }
++    }
++
++    private fun boxV(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
++        val size = 2 * r + 1
++        for (x in 0 until w) {
++            var sum = 0
++            for (k in -r..r) sum += src[min(h - 1, max(0, k)) * w + x]
++            for (y in 0 until h) {
++                dst[y * w + x] = sum / size
++                sum += src[min(h - 1, y + r + 1) * w + x] - src[max(0, y - r) * w + x]
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/CloudSync.kt b/app/src/main/java/com/dark/darknama/utils/CloudSync.kt
+new file mode 100644
+index 0000000..9d01a9a
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/CloudSync.kt
+@@ -0,0 +1,155 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.setValue
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.launch
++import okhttp3.MediaType.Companion.toMediaType
++import okhttp3.OkHttpClient
++import okhttp3.Request
++import okhttp3.RequestBody.Companion.toRequestBody
++import org.json.JSONObject
++import java.util.concurrent.TimeUnit
++
++/**
++ * Keeps your preferences in your own Google Drive, in this app's hidden "app data" folder (no
++ * visible file, no other app can read it). Sign in on any TV and your look comes with you.
++ * What syncs: theme, colors, glass and blur levels, wallpaper source, profile name, weather
++ * city and slider source. Never synced: the wallpaper image itself, history and tokens.
++ */
++object CloudSync {
++    private const val FILE_NAME = "liquid-settings.json"
++    private const val DRIVE = "https://www.googleapis.com/drive/v3/files"
++    private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
++
++    /** prefs file -> the keys that sync */
++    private val SYNCED: Map<String, Set<String>> = mapOf(
++        "theme_prefs" to setOf("theme_mode", "primary_color", "secondary_color", "visual_style",
++            "wallpaper_blur", "glass_transparency", "wallpaper_source"),
++        "launcher_profile" to setOf("display_name"),
++        "launcher_weather" to setOf("manual_city", "manual_lat", "manual_lon"),
++        "launcher_home" to setOf("banner_source")
++    )
++
++    /** Bumped after settings were restored from the cloud; observers reload what they show. */
++    var restored by mutableIntStateOf(0)
++        private set
++
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    private var pending: Job? = null
++    private val client = OkHttpClient.Builder()
++        .connectTimeout(10, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
++
++    /** Upload a few seconds after the last change (no-op unless signed in with Drive access). */
++    fun schedulePush(context: Context) {
++        val app = context.applicationContext
++        if (!GoogleAuth.hasDrive(app)) return
++        pending?.cancel()
++        pending = scope.launch {
++            delay(4_000)
++            push(app)
++        }
++    }
++
++    /** After a fresh sign-in: restore the cloud copy if there is one, otherwise upload this TV's. */
++    fun onSignedIn(context: Context) {
++        val app = context.applicationContext
++        scope.launch {
++            if (!pull(app)) push(app)
++        }
++    }
++
++    /** Returns true if cloud settings existed and were applied. */
++    suspend fun pull(context: Context): Boolean {
++        val token = GoogleAuth.accessToken(context) ?: return false
++        return try {
++            val id = findFileId(token) ?: return false
++            val body = request(Request.Builder().url("$DRIVE/$id?alt=media")
++                .header("Authorization", "Bearer $token").build()) ?: return false
++            apply(context, JSONObject(body))
++            true
++        } catch (_: Exception) {
++            false
++        }
++    }
++
++    suspend fun push(context: Context): Boolean {
++        val token = GoogleAuth.accessToken(context) ?: return false
++        return try {
++            val id = findFileId(token) ?: createFile(token) ?: return false
++            val payload = collect(context).toString().toRequestBody("application/json".toMediaType())
++            request(Request.Builder().url("$UPLOAD/$id?uploadType=media")
++                .header("Authorization", "Bearer $token").patch(payload).build()) != null
++        } catch (_: Exception) {
++            false
++        }
++    }
++
++    private fun findFileId(token: String): String? {
++        val url = "$DRIVE?spaces=appDataFolder&q=name%3D%27$FILE_NAME%27&fields=files(id)"
++        val body = request(Request.Builder().url(url).header("Authorization", "Bearer $token").build()) ?: return null
++        val files = JSONObject(body).optJSONArray("files") ?: return null
++        return if (files.length() > 0) files.getJSONObject(0).getString("id") else null
++    }
++
++    private fun createFile(token: String): String? {
++        val meta = JSONObject().put("name", FILE_NAME).put("parents", org.json.JSONArray().put("appDataFolder"))
++        val body = request(Request.Builder().url(DRIVE)
++            .header("Authorization", "Bearer $token")
++            .post(meta.toString().toRequestBody("application/json".toMediaType())).build()) ?: return null
++        return JSONObject(body).optString("id").ifBlank { null }
++    }
++
++    private fun request(request: Request): String? =
++        client.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null }
++
++    private fun collect(context: Context): JSONObject {
++        val root = JSONObject().put("v", 1).put("updated", System.currentTimeMillis())
++        for ((file, keys) in SYNCED) {
++            val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
++            val section = JSONObject()
++            for (key in keys) {
++                val (type, value) = when (val v = prefs.all[key]) {
++                    is String -> "s" to v
++                    is Int -> "i" to v
++                    is Long -> "l" to v
++                    is Float -> "f" to v.toDouble()
++                    is Boolean -> "b" to v
++                    else -> continue
++                }
++                section.put(key, JSONObject().put("t", type).put("v", value))
++            }
++            root.put(file, section)
++        }
++        return root
++    }
++
++    private fun apply(context: Context, root: JSONObject) {
++        for ((file, keys) in SYNCED) {
++            val section = root.optJSONObject(file) ?: continue
++            val edit = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit()
++            for (key in keys) {
++                val entry = section.optJSONObject(key) ?: continue
++                when (entry.optString("t")) {
++                    "s" -> edit.putString(key, entry.getString("v"))
++                    "i" -> edit.putInt(key, entry.getInt("v"))
++                    "l" -> edit.putLong(key, entry.getLong("v"))
++                    "f" -> edit.putFloat(key, entry.getDouble("v").toFloat())
++                    "b" -> edit.putBoolean(key, entry.getBoolean("v"))
++                }
++            }
++            edit.apply()
++        }
++        // A manual weather city was restored: force a refresh next time.
++        context.getSharedPreferences("launcher_weather", Context.MODE_PRIVATE).edit().putLong("weather_at", 0L).apply()
++        WeatherRepository.notifyChanged()
++        HomeSettings.notifyChanged()
++        restored++
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/GeminiLauncher.kt b/app/src/main/java/com/dark/darknama/utils/GeminiLauncher.kt
+new file mode 100644
+index 0000000..86d7e67
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/GeminiLauncher.kt
+@@ -0,0 +1,31 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import android.widget.Toast
++import com.dark.darknama.R
++
++/** Opens Gemini: the Gemini app if present, else the TV's voice assistant, else gemini.google.com. */
++object GeminiLauncher {
++    private const val GEMINI_PACKAGE = "com.google.android.apps.bard"
++
++    fun open(context: Context) {
++        val attempts = listOf<() -> Intent?>(
++            { context.packageManager.getLaunchIntentForPackage(GEMINI_PACKAGE) },
++            { Intent(Intent.ACTION_VOICE_ASSIST) },
++            { Intent(Intent.ACTION_ASSIST) },
++            { Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com")) }
++        )
++        for (attempt in attempts) {
++            val intent = attempt()?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: continue
++            try {
++                context.startActivity(intent)
++                return
++            } catch (_: Exception) {
++                // try the next option
++            }
++        }
++        Toast.makeText(context, R.string.gemini_unavailable, Toast.LENGTH_SHORT).show()
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/GoogleAuth.kt b/app/src/main/java/com/dark/darknama/utils/GoogleAuth.kt
+index f6f35c1..1403006 100644
+--- a/app/src/main/java/com/dark/darknama/utils/GoogleAuth.kt
++++ b/app/src/main/java/com/dark/darknama/utils/GoogleAuth.kt
+@@ -1,5 +1,6 @@
+ package com.dark.darknama.utils
+ 
++import android.content.Context
+ import com.dark.darknama.BuildConfig
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.delay
+@@ -30,6 +31,14 @@ object GoogleAuth {
+     private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
+     private const val USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+ 
++    private const val SCOPES = "openid email profile " +
++        "https://www.googleapis.com/auth/drive.appdata " +
++        "https://www.googleapis.com/auth/youtube.readonly"
++    private const val PREFS = "launcher_google"
++
++    @Volatile private var cachedToken: String? = null
++    @Volatile private var cachedTokenExpiry = 0L
++
+     private val client = OkHttpClient.Builder()
+         .connectTimeout(10, TimeUnit.SECONDS)
+         .callTimeout(20, TimeUnit.SECONDS)
+@@ -43,7 +52,7 @@ object GoogleAuth {
+     suspend fun requestCode(): GoogleDeviceCode = withContext(Dispatchers.IO) {
+         val body = FormBody.Builder()
+             .add("client_id", BuildConfig.GOOGLE_CLIENT_ID)
+-            .add("scope", "openid email profile")
++            .add("scope", SCOPES)
+             .build()
+         val json = post(DEVICE_CODE_URL, body)
+         if (json.has("error")) error(json.optString("error_description", json.getString("error")))
+@@ -57,7 +66,7 @@ object GoogleAuth {
+     }
+ 
+     /** Step 2: wait until the code is approved on another device. Returns null if it expired or was denied. */
+-    suspend fun awaitProfile(code: GoogleDeviceCode): GoogleProfile? {
++    suspend fun awaitProfile(context: Context, code: GoogleDeviceCode): GoogleProfile? {
+         var interval = code.intervalSeconds
+         val deadline = System.currentTimeMillis() + code.expiresInSeconds * 1000L
+         while (System.currentTimeMillis() < deadline) {
+@@ -79,6 +88,13 @@ object GoogleAuth {
+                 "" -> {
+                     val token = result.optString("access_token")
+                     if (token.isBlank()) return null
++                    result.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
++                        TokenStore.save(context, "google_refresh", it)
++                    }
++                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++                        .putString("scopes", result.optString("scope")).apply()
++                    cachedToken = token
++                    cachedTokenExpiry = System.currentTimeMillis() + result.optLong("expires_in", 3600) * 1000L - 60_000L
+                     return withContext(Dispatchers.IO) { fetchProfile(token) }
+                 }
+                 "authorization_pending" -> Unit
+@@ -89,6 +105,49 @@ object GoogleAuth {
+         return null
+     }
+ 
++    /** Scopes the user actually approved (they can untick some on Google's consent screen). */
++    fun hasScope(context: Context, fragment: String): Boolean =
++        (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("scopes", "") ?: "").contains(fragment) &&
++            TokenStore.load(context, "google_refresh") != null
++
++    fun hasDrive(context: Context) = hasScope(context, "drive.appdata")
++    fun hasYouTube(context: Context) = hasScope(context, "youtube.readonly")
++
++    /** A valid access token from the stored refresh token, or null when signed out / revoked. Blocking. */
++    fun accessToken(context: Context): String? {
++        val now = System.currentTimeMillis()
++        cachedToken?.let { if (now < cachedTokenExpiry) return it }
++        val refresh = TokenStore.load(context, "google_refresh") ?: return null
++        return try {
++            val body = FormBody.Builder()
++                .add("client_id", BuildConfig.GOOGLE_CLIENT_ID)
++                .add("client_secret", BuildConfig.GOOGLE_CLIENT_SECRET)
++                .add("refresh_token", refresh)
++                .add("grant_type", "refresh_token")
++                .build()
++            val json = post(TOKEN_URL, body)
++            val token = json.optString("access_token")
++            if (token.isBlank()) {
++                // The user revoked access or the test-mode token expired: forget it.
++                if (json.optString("error") == "invalid_grant") signOut(context)
++                null
++            } else {
++                cachedToken = token
++                cachedTokenExpiry = now + json.optLong("expires_in", 3600) * 1000L - 60_000L
++                token
++            }
++        } catch (_: Exception) {
++            null
++        }
++    }
++
++    fun signOut(context: Context) {
++        cachedToken = null
++        cachedTokenExpiry = 0L
++        TokenStore.clear(context)
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
++    }
++
+     private fun fetchProfile(accessToken: String): GoogleProfile? = try {
+         val request = Request.Builder().url(USERINFO_URL)
+             .header("Authorization", "Bearer $accessToken").build()
+diff --git a/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt b/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt
+new file mode 100644
+index 0000000..815cd86
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt
+@@ -0,0 +1,32 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.setValue
++
++/** Launcher Home preferences (kept in their own prefs file so they sync cleanly). */
++object HomeSettings {
++    private const val PREFS = "launcher_home"
++
++    /** Where the hero slider gets its banners. */
++    enum class BannerSource { LATEST, YOUTUBE_SUGGESTED, YOUTUBE_SUBSCRIPTIONS }
++
++    /** Bumped whenever a setting changes (or is restored from the cloud) so the UI reloads. */
++    var changes by mutableIntStateOf(0)
++        private set
++
++    fun bannerSource(context: Context): BannerSource {
++        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("banner_source", null)
++        return BannerSource.entries.firstOrNull { it.name == stored } ?: BannerSource.LATEST
++    }
++
++    fun setBannerSource(context: Context, source: BannerSource) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++            .putString("banner_source", source.name).apply()
++        changes++
++        CloudSync.schedulePush(context)
++    }
++
++    internal fun notifyChanged() { changes++ }
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt b/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt
+new file mode 100644
+index 0000000..a1003d6
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt
+@@ -0,0 +1,88 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import android.net.Uri
++import com.dark.darknama.ui.theme.WallpaperSource
++import com.dark.darknama.ui.theme.WallpaperStore
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import okhttp3.OkHttpClient
++import okhttp3.Request
++import org.json.JSONObject
++import java.io.File
++import java.util.concurrent.TimeUnit
++
++/**
++ * Keyless online wallpaper services. The picture is downloaded once, down-scaled into the same
++ * private wallpaper file as a photo you pick yourself, and replaced about once a day.
++ *  - Bing: the daily "image of the day"
++ *  - Wallhaven: a random pick from this month's most popular 16:9 wallpapers (safe content only)
++ *  - Picsum: a random photograph
++ */
++object OnlineWallpaper {
++    private const val PREFS = "launcher_wallpaper"
++    private const val DAY_MS = 24L * 60 * 60 * 1000
++    private const val MAX_BYTES = 20L * 1024 * 1024
++
++    private val client = OkHttpClient.Builder()
++        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
++        .callTimeout(60, TimeUnit.SECONDS).build()
++
++    fun isDue(context: Context, source: WallpaperSource): Boolean {
++        if (!source.isOnline) return false
++        val last = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_fetch", 0L)
++        return System.currentTimeMillis() - last > DAY_MS
++    }
++
++    /** Downloads and stores a wallpaper. Returns true when the stored wallpaper changed. */
++    suspend fun fetch(context: Context, source: WallpaperSource): Boolean = withContext(Dispatchers.IO) {
++        try {
++            val url = imageUrl(source) ?: return@withContext false
++            val file = File(context.cacheDir, "wallpaper_download.bin")
++            val request = Request.Builder().url(url).header("User-Agent", "Liquid-Launcher").build()
++            val saved = client.newCall(request).execute().use { response ->
++                if (!response.isSuccessful) return@use false
++                val body = response.body ?: return@use false
++                if (body.contentLength() > MAX_BYTES) return@use false
++                file.outputStream().use { out -> body.byteStream().copyTo(out) }
++                true
++            }
++            if (!saved) return@withContext false
++            val ok = WallpaperStore.import(context, Uri.fromFile(file))
++            file.delete()
++            if (ok) {
++                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++                    .putLong("last_fetch", System.currentTimeMillis()).apply()
++            }
++            ok
++        } catch (_: Throwable) {
++            false
++        }
++    }
++
++    private fun imageUrl(source: WallpaperSource): String? = when (source) {
++        WallpaperSource.BING -> {
++            val json = get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=en-US")
++            val base = json?.let { JSONObject(it).getJSONArray("images").getJSONObject(0).getString("urlbase") }
++            base?.let { "https://www.bing.com${it}_1920x1080.jpg" }
++        }
++        WallpaperSource.WALLHAVEN -> {
++            val page = (1..3).random()
++            val json = get("https://wallhaven.cc/api/v1/search?categories=100&purity=100" +
++                "&atleast=1920x1080&ratios=16x9&sorting=toplist&topRange=1M&page=$page")
++            val data = json?.let { JSONObject(it).optJSONArray("data") }
++            if (data != null && data.length() > 0) {
++                data.getJSONObject((0 until data.length()).random()).getString("path")
++            } else null
++        }
++        WallpaperSource.PICSUM -> "https://picsum.photos/1920/1080"
++        WallpaperSource.LOCAL -> null
++    }
++
++    private fun get(url: String): String? = try {
++        client.newCall(Request.Builder().url(url).header("User-Agent", "Liquid-Launcher").build())
++            .execute().use { if (it.isSuccessful) it.body?.string() else null }
++    } catch (_: Exception) {
++        null
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/ProfileStore.kt b/app/src/main/java/com/dark/darknama/utils/ProfileStore.kt
+index 9fd689d..f174d16 100644
+--- a/app/src/main/java/com/dark/darknama/utils/ProfileStore.kt
++++ b/app/src/main/java/com/dark/darknama/utils/ProfileStore.kt
+@@ -20,6 +20,7 @@ object ProfileStore {
+ 
+     fun saveLocalName(context: Context, name: String) {
+         prefs(context).edit().putString(KEY_NAME, name.trim().take(24)).apply()
++        CloudSync.schedulePush(context)
+     }
+ 
+     fun saveGoogle(context: Context, profile: GoogleProfile) {
+@@ -29,6 +30,7 @@ object ProfileStore {
+     }
+ 
+     fun signOutGoogle(context: Context) {
++        GoogleAuth.signOut(context)
+         prefs(context).edit().remove(KEY_G_NAME).remove(KEY_G_GIVEN).remove(KEY_G_EMAIL)
+             .remove(KEY_G_PICTURE).apply()
+     }
+diff --git a/app/src/main/java/com/dark/darknama/utils/TokenStore.kt b/app/src/main/java/com/dark/darknama/utils/TokenStore.kt
+new file mode 100644
+index 0000000..36b2647
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/TokenStore.kt
+@@ -0,0 +1,63 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import android.security.keystore.KeyGenParameterSpec
++import android.security.keystore.KeyProperties
++import android.util.Base64
++import java.security.KeyStore
++import javax.crypto.Cipher
++import javax.crypto.KeyGenerator
++import javax.crypto.SecretKey
++import javax.crypto.spec.GCMParameterSpec
++
++/** Keeps the Google refresh token encrypted with a key that never leaves the Android Keystore. */
++object TokenStore {
++    private const val PREFS = "launcher_tokens"
++    private const val ALIAS = "liquid_token_key"
++
++    private fun key(): SecretKey {
++        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
++        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
++        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
++        generator.init(
++            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
++                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
++                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
++                .build())
++        return generator.generateKey()
++    }
++
++    fun save(context: Context, name: String, value: String) {
++        val stored = try {
++            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
++            cipher.init(Cipher.ENCRYPT_MODE, key())
++            "enc:" + Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray()), Base64.NO_WRAP)
++        } catch (_: Exception) {
++            // Some cheap TV boxes ship a broken Keystore; the app-private file is the fallback.
++            "plain:" + Base64.encodeToString(value.toByteArray(), Base64.NO_WRAP)
++        }
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(name, stored).apply()
++    }
++
++    fun load(context: Context, name: String): String? {
++        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(name, null) ?: return null
++        return try {
++            when {
++                stored.startsWith("plain:") -> String(Base64.decode(stored.removePrefix("plain:"), Base64.NO_WRAP))
++                stored.startsWith("enc:") -> {
++                    val raw = Base64.decode(stored.removePrefix("enc:"), Base64.NO_WRAP)
++                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
++                    cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw.copyOfRange(0, 12)))
++                    String(cipher.doFinal(raw.copyOfRange(12, raw.size)))
++                }
++                else -> null
++            }
++        } catch (_: Exception) {
++            null
++        }
++    }
++
++    fun clear(context: Context) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/WeatherRepository.kt b/app/src/main/java/com/dark/darknama/utils/WeatherRepository.kt
+index 437117b..9b9dcb7 100644
+--- a/app/src/main/java/com/dark/darknama/utils/WeatherRepository.kt
++++ b/app/src/main/java/com/dark/darknama/utils/WeatherRepository.kt
+@@ -107,13 +107,17 @@ object WeatherRepository {
+             .putFloat("manual_lat", city.latitude).putFloat("manual_lon", city.longitude)
+             .putLong("weather_at", 0L).apply()
+         changes++
++        CloudSync.schedulePush(context)
+     }
+ 
++    internal fun notifyChanged() { changes++ }
++
+     fun useAutomaticLocation(context: Context) {
+         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+             .remove("manual_city").remove("manual_lat").remove("manual_lon")
+             .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
+         changes++
++        CloudSync.schedulePush(context)
+     }
+ 
+     /** City search for the Settings picker (Open-Meteo geocoding, no key). Blocking: call off the main thread. */
+diff --git a/app/src/main/java/com/dark/darknama/utils/YouTubeFeed.kt b/app/src/main/java/com/dark/darknama/utils/YouTubeFeed.kt
+new file mode 100644
+index 0000000..6dcb911
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/utils/YouTubeFeed.kt
+@@ -0,0 +1,181 @@
++package com.dark.darknama.utils
++
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import android.widget.Toast
++import com.dark.darknama.R
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.async
++import kotlinx.coroutines.awaitAll
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.withContext
++import okhttp3.OkHttpClient
++import okhttp3.Request
++import org.json.JSONArray
++import org.json.JSONObject
++import java.util.Locale
++import java.util.concurrent.TimeUnit
++
++data class YouTubeVideo(
++    val id: String,
++    val title: String,
++    val channel: String,
++    val thumbnail: String,
++    val publishedAt: String = "",
++    val description: String = ""
++)
++
++/**
++ * YouTube suggestions through Google's official YouTube Data API, using the Google account you
++ * signed in with (read-only). Android does not let one app read another's content, so SmartTube's
++ * own history and home rows are out of reach; this row shows the same kinds of things instead
++ * (what's popular, new uploads from your subscriptions, what you opened from here) and plays
++ * every video in SmartTube.
++ */
++object YouTubeFeed {
++    private const val API = "https://www.googleapis.com/youtube/v3"
++    private const val PREFS = "launcher_youtube"
++    private const val CACHE_MS = 20 * 60 * 1000L
++
++    private val SMARTTUBE_PACKAGES = listOf(
++        "com.teamsmart.videomanager.tv",   // SmartTube stable
++        "com.liskovsoft.smarttubetv.beta"  // SmartTube beta
++    )
++
++    private val client = OkHttpClient.Builder()
++        .connectTimeout(10, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
++
++    @Volatile private var trendingCache: Pair<Long, List<YouTubeVideo>>? = null
++    @Volatile private var subsCache: Pair<Long, List<YouTubeVideo>>? = null
++
++    /** What's popular right now in your region (YouTube's "most popular" chart). */
++    suspend fun trending(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
++        trendingCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
++        val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
++        val region = Locale.getDefault().country.ifBlank { "US" }
++        val body = get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=$region", token)
++            ?: get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=US", token)
++        val list = body?.let { parseVideos(it, idFromItem = { item -> item.optString("id") }) } ?: emptyList()
++        if (list.isNotEmpty()) trendingCache = System.currentTimeMillis() to list
++        list
++    }
++
++    /** The newest uploads from channels you subscribe to. */
++    suspend fun subscriptions(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
++        subsCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
++        val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
++        val subs = get("$API/subscriptions?part=snippet&mine=true&maxResults=16&order=relevance", token)
++            ?: return@withContext emptyList()
++        val channelIds = try {
++            val items = JSONObject(subs).optJSONArray("items") ?: JSONArray()
++            (0 until items.length()).mapNotNull {
++                items.getJSONObject(it).getJSONObject("snippet").getJSONObject("resourceId")
++                    .optString("channelId").takeIf { id -> id.startsWith("UC") }
++            }
++        } catch (_: Exception) { emptyList() }
++        val videos = coroutineScope {
++            channelIds.map { channelId ->
++                async {
++                    // A channel's uploads playlist id is its channel id with "UC" swapped for "UU".
++                    get("$API/playlistItems?part=snippet&maxResults=2&playlistId=UU${channelId.drop(2)}", token)
++                        ?.let { parseVideos(it, idFromItem = { item ->
++                            item.optJSONObject("snippet")?.optJSONObject("resourceId")?.optString("videoId") ?: ""
++                        }) } ?: emptyList()
++                }
++            }.awaitAll().flatten()
++        }.distinctBy { it.id }.sortedByDescending { it.publishedAt }.take(24)
++        if (videos.isNotEmpty()) subsCache = System.currentTimeMillis() to videos
++        videos
++    }
++
++    private fun parseVideos(body: String, idFromItem: (JSONObject) -> String): List<YouTubeVideo> = try {
++        val items = JSONObject(body).optJSONArray("items") ?: JSONArray()
++        (0 until items.length()).mapNotNull { i ->
++            val item = items.getJSONObject(i)
++            val id = idFromItem(item)
++            val snippet = item.optJSONObject("snippet") ?: return@mapNotNull null
++            if (id.isBlank() || snippet.optString("title") == "Private video" ||
++                snippet.optString("title") == "Deleted video") return@mapNotNull null
++            val thumbs = snippet.optJSONObject("thumbnails")
++            val thumb = listOf("maxres", "standard", "high", "medium", "default")
++                .firstNotNullOfOrNull { thumbs?.optJSONObject(it)?.optString("url")?.takeIf { u -> u.isNotBlank() } }
++                ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg"
++            YouTubeVideo(id, snippet.optString("title"),
++                snippet.optString("channelTitle").ifBlank { snippet.optString("videoOwnerChannelTitle") },
++                thumb, snippet.optString("publishedAt"), snippet.optString("description"))
++        }
++    } catch (_: Exception) {
++        emptyList()
++    }
++
++    private fun get(url: String, token: String): String? = try {
++        client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build())
++            .execute().use { if (it.isSuccessful) it.body?.string() else null }
++    } catch (_: Exception) {
++        null
++    }
++
++    // ---------- "Recently watched" = what you opened from this launcher ----------
++
++    fun recent(context: Context): List<YouTubeVideo> = try {
++        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("recent", "[]") ?: "[]"
++        val array = JSONArray(json)
++        (0 until array.length()).map {
++            val o = array.getJSONObject(it)
++            YouTubeVideo(o.getString("id"), o.optString("title"), o.optString("channel"), o.optString("thumb"))
++        }
++    } catch (_: Exception) {
++        emptyList()
++    }
++
++    private fun remember(context: Context, video: YouTubeVideo) {
++        val updated = (listOf(video) + recent(context).filter { it.id != video.id }).take(20)
++        val array = JSONArray()
++        updated.forEach {
++            array.put(JSONObject().put("id", it.id).put("title", it.title)
++                .put("channel", it.channel).put("thumb", it.thumbnail))
++        }
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("recent", array.toString()).apply()
++    }
++
++    // ---------- SmartTube ----------
++
++    fun smartTubePackage(context: Context): String? = SMARTTUBE_PACKAGES.firstOrNull {
++        try { context.packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false }
++    }
++
++    /** Plays [video] in SmartTube (or whichever app handles YouTube links if SmartTube is missing). */
++    fun open(context: Context, video: YouTubeVideo) {
++        remember(context, video)
++        val uri = Uri.parse("https://www.youtube.com/watch?v=${video.id}")
++        val pkg = smartTubePackage(context)
++        val withPackage = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
++            if (pkg != null) setPackage(pkg)
++        }
++        try {
++            context.startActivity(withPackage)
++        } catch (_: Exception) {
++            try {
++                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
++            } catch (_: Exception) {
++                Toast.makeText(context, R.string.app_launch_failed, Toast.LENGTH_SHORT).show()
++            }
++        }
++    }
++
++    fun openSmartTube(context: Context) {
++        val pkg = smartTubePackage(context)
++        val intent = pkg?.let {
++            context.packageManager.getLeanbackLaunchIntentForPackage(it)
++                ?: context.packageManager.getLaunchIntentForPackage(it)
++        }
++        if (intent == null) {
++            Toast.makeText(context, R.string.smarttube_missing, Toast.LENGTH_SHORT).show()
++            return
++        }
++        try { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {
++            Toast.makeText(context, R.string.app_launch_failed, Toast.LENGTH_SHORT).show()
++        }
++    }
++}
+diff --git a/app/src/main/res/values-fa/strings.xml b/app/src/main/res/values-fa/strings.xml
+index 29c295a..afadc9c 100644
+--- a/app/src/main/res/values-fa/strings.xml
++++ b/app/src/main/res/values-fa/strings.xml
+@@ -389,4 +389,30 @@
+     <string name="weather_search">جست‌وجو</string>
+     <string name="weather_no_results">شهری پیدا نشد</string>
+     <string name="weather_use_auto">استفاده از مکان خودکار</string>
++    <string name="gemini">جمینای</string>
++    <string name="gemini_unavailable">باز کردن جمینای روی این تلویزیون ممکن نبود</string>
++    <string name="smarttube_missing">اسمارت‌تیوب پیدا نشد</string>
++    <string name="home_open_smarttube">باز کردن اسمارت‌تیوب</string>
++    <string name="home_youtube">یوتیوب</string>
++    <string name="home_yt_recent">یوتیوب · اخیراً دیده‌شده</string>
++    <string name="home_yt_suggested">یوتیوب · پیشنهادها برای شما</string>
++    <string name="home_yt_subscriptions">یوتیوب · اشتراک‌های شما</string>
++    <string name="home_yt_connect">برای دیدن پیشنهادهای یوتیوب با گوگل وارد شوید (دکمه پروفایل، بالا سمت چپ). ویدیوها در اسمارت‌تیوب پخش می‌شوند.</string>
++    <string name="profile_sync_on">تنظیمات شما با گوگل درایو شما همگام می‌شود (پوشه پنهانی که فقط Liquid می‌خواند).</string>
++    <string name="profile_sync_resign">برای فعال شدن همگام‌سازی و پیشنهادهای یوتیوب، خارج و دوباره وارد شوید.</string>
++    <string name="profile_sync_now">همگام‌سازی اکنون</string>
++    <string name="profile_sync_done">تنظیمات در حساب گوگل شما ذخیره شد.</string>
++    <string name="wallpaper_online_title">تصویر پس‌زمینه آنلاین (روزانه تغییر می‌کند)</string>
++    <string name="wallpaper_source_bing">Bing · عکس روز</string>
++    <string name="wallpaper_source_wallhaven">Wallhaven · محبوب این ماه</string>
++    <string name="wallpaper_source_picsum">Picsum · عکس تصادفی</string>
++    <string name="wallpaper_online_refresh">دریافت تصویر آنلاین جدید</string>
++    <string name="wallpaper_online_failed">دانلود تصویر ممکن نبود. اتصال اینترنت را بررسی کنید.</string>
++    <string name="settings_banner_source_title">منبع اسلایدر خانه</string>
++    <string name="banner_source_latest">تازه‌ترین‌ها (Liquid)</string>
++    <string name="banner_source_youtube">یوتیوب · پیشنهادها برای شما</string>
++    <string name="banner_source_subs">یوتیوب · اشتراک‌های شما</string>
++    <string name="banner_source_googletv">پیشنهادهای Google TV (در دسترس نیست)</string>
++    <string name="banner_source_note">اندروید اجازه نمی‌دهد برنامه‌ها پیشنهادهای Google TV یا اسمارت‌تیوب را بخوانند؛ بنابراین بنرهای یوتیوب از حساب گوگل شما و از طریق API رسمی یوتیوب می‌آیند و در اسمارت‌تیوب پخش می‌شوند.</string>
++    <string name="banner_source_signin">گزینه‌های یوتیوب به ورود با گوگل نیاز دارند (دکمه پروفایل در خانه).</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 9b98d2a..13a11b6 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -389,4 +389,30 @@
+     <string name="weather_search">Search</string>
+     <string name="weather_no_results">No cities found</string>
+     <string name="weather_use_auto">Use automatic location</string>
++    <string name="gemini">Gemini</string>
++    <string name="gemini_unavailable">Couldn\'t open Gemini on this TV</string>
++    <string name="smarttube_missing">SmartTube not found</string>
++    <string name="home_open_smarttube">Open SmartTube</string>
++    <string name="home_youtube">YouTube</string>
++    <string name="home_yt_recent">YouTube · Recently watched</string>
++    <string name="home_yt_suggested">YouTube · Suggested for you</string>
++    <string name="home_yt_subscriptions">YouTube · Your subscriptions</string>
++    <string name="home_yt_connect">Sign in with Google (profile button, top left) to see YouTube suggestions here. Videos play in SmartTube.</string>
++    <string name="profile_sync_on">Your preferences sync with your Google Drive (a hidden app folder only Liquid can read).</string>
++    <string name="profile_sync_resign">Sign out and sign in again to enable preference sync and YouTube suggestions.</string>
++    <string name="profile_sync_now">Sync now</string>
++    <string name="profile_sync_done">Preferences saved to your Google account.</string>
++    <string name="wallpaper_online_title">Online wallpaper (changes daily)</string>
++    <string name="wallpaper_source_bing">Bing · photo of the day</string>
++    <string name="wallpaper_source_wallhaven">Wallhaven · popular this month</string>
++    <string name="wallpaper_source_picsum">Picsum · random photograph</string>
++    <string name="wallpaper_online_refresh">Get a new online wallpaper now</string>
++    <string name="wallpaper_online_failed">Couldn\'t download a wallpaper. Check the internet connection.</string>
++    <string name="settings_banner_source_title">Home slider source</string>
++    <string name="banner_source_latest">Latest releases (Liquid)</string>
++    <string name="banner_source_youtube">YouTube · suggested for you</string>
++    <string name="banner_source_subs">YouTube · your subscriptions</string>
++    <string name="banner_source_googletv">Google TV suggestions (not available)</string>
++    <string name="banner_source_note">Android doesn\'t let apps read Google TV\'s or SmartTube\'s own suggestions, so YouTube banners come from your Google account through YouTube\'s official API and play in SmartTube.</string>
++    <string name="banner_source_signin">YouTube options need Google sign-in (profile button on Home).</string>
+ </resources>
