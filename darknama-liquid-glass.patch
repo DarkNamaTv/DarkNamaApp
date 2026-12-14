@@ -1,0 +1,400 @@
+diff --git a/app/src/main/java/com/dark/darknama/navigation/AppScreens.kt b/app/src/main/java/com/dark/darknama/navigation/AppScreens.kt
+index 1b8b834..e1f9fe3 100644
+--- a/app/src/main/java/com/dark/darknama/navigation/AppScreens.kt
++++ b/app/src/main/java/com/dark/darknama/navigation/AppScreens.kt
+@@ -137,6 +137,9 @@ sealed class AppScreens(
+         val screens = listOf(Movies, Series, LiveTv, Search, Favorites)
+         val sidebarScreens = listOf(Home) + screens + Settings
+ 
++        /** Phone bottom bar: Home first, then the sections. */
++        val bottomBarScreens = listOf(Home) + screens
++
+         /** Keep the parent section highlighted while visiting a detail or settings page. */
+         fun sectionForRoute(route: String?): AppScreens = when {
+             route == Home.route -> Home
+diff --git a/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt b/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt
+index c1f127f..a6b189d 100644
+--- a/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt
++++ b/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt
+@@ -71,7 +71,7 @@ fun BottomNavigationBar(navController: NavController) {
+             .height(58.dp).padding(horizontal = 6.dp),
+             horizontalArrangement = Arrangement.spacedBy(2.dp),
+             verticalAlignment = Alignment.CenterVertically) {
+-            AppScreens.screens.filter { it.showBottomBar }.forEach { screen ->
++            AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
+                 val selected = currentRoute == screen.route
+                 val interaction = remember(screen.route) { MutableInteractionSource() }
+                 val focused by interaction.collectIsFocusedAsState()
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+index db83d37..9272347 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
+ import androidx.compose.animation.core.rememberInfiniteTransition
+ import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.gestures.awaitEachGesture
+ import androidx.compose.foundation.gestures.awaitFirstDown
+ import androidx.compose.foundation.gestures.waitForUpOrCancellation
+@@ -87,8 +88,21 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+     // The slider source (latest / YouTube) can change in Settings or arrive from the cloud copy.
+     LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
+-    if (isTv) {
+-        TvHomeBanner(viewModel)
++    if (isTv || liquid) {
++        // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
++        TvHomeBanner(viewModel, touch = !isTv, onOpen = { slide ->
++            when (slide) {
++                is HomeSlide.MovieSlide -> {
++                    StorageUtils.saveMovieToFile(context, slide.movie)
++                    navController?.navigate("single_movie/${slide.movie.id}")
++                }
++                is HomeSlide.SeriesSlide -> {
++                    StorageUtils.saveSeriesToFile(context, slide.series)
++                    navController?.navigate("single_series/${slide.series.id}")
++                }
++                is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
++            }
++        })
+         return
+     }
+     BoxWithConstraints(Modifier.fillMaxWidth()) {
+@@ -241,7 +255,11 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+ 
+ /** Decorative TV carousel: it never enters the D-pad focus tree. */
+ @Composable
+-private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
++private fun TvHomeBanner(
++    viewModel: HomeBannerViewModel,
++    touch: Boolean = false,
++    onOpen: (HomeSlide) -> Unit = {}
++) {
+     val context = LocalContext.current
+     val slides = viewModel.heroSlides
+     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+@@ -249,9 +267,11 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+     BoxWithConstraints(Modifier.fillMaxWidth()) {
+         // Liquid Glass: one wide hero panel instead of a letter-boxed carousel.
+         val padding = if (liquid) 0.dp else maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2)
+-        val height = if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
++        val compact = maxWidth < 600.dp
++        val height = if (liquid && compact) (maxWidth * 0.62f).coerceIn(200.dp, 280.dp)
++            else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
+             else (maxWidth - padding * 2) * (7f / 16f)
+-        val headroom = if (liquid) 48.dp else 0.dp
++        val headroom = if (liquid) (if (compact) 40.dp else 48.dp) else 0.dp
+         val edgeFadeWidth = maxWidth * 0.12f
+         when {
+             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(height, padding)
+@@ -268,6 +288,7 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+                 LaunchedEffect(pager, slides.size, intervalMs) {
+                     if (slides.size > 1 && intervalMs > 0L) while (true) {
+                         delay(intervalMs)
++                        if (pager.isScrollInProgress) continue // the user is swiping
+                         if (pager.currentPage == Int.MAX_VALUE - 1) pager.scrollToPage(initialPage)
+                         else pager.animateScrollToPage(pager.currentPage + 1)
+                     }
+@@ -277,14 +298,18 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+                 }
+                 Column {
+                     Box(Modifier.fillMaxWidth().height(height + headroom)) {
+-                        HorizontalPager(state = pager, userScrollEnabled = false,
++                        HorizontalPager(state = pager, userScrollEnabled = touch,
+                             contentPadding = PaddingValues(start = padding, end = padding, top = headroom),
+                             pageSpacing = if (liquid) 16.dp else 8.dp,
+                             modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }) { page ->
+                             val slide = slides[page % slides.size]
+                             val shape = RoundedCornerShape(18.dp)
+                             if (liquid) {
+-                                LiquidHeroSlide(slide, Modifier.fillMaxSize())
++                                LiquidHeroSlide(
++                                    slide,
++                                    Modifier.fillMaxSize().then(
++                                        if (touch) Modifier.clickable { onOpen(slide) } else Modifier),
++                                    compact = compact)
+                                 return@HorizontalPager
+                             }
+                             Box(Modifier.fillMaxSize().clip(shape).glassBorder(shape)) {
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+index 263a560..fe397c9 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.statusBars
++import com.dark.darknama.utils.DeviceUtils
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.aspectRatio
+@@ -124,6 +128,9 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+     val apps = rememberLauncherApps(resumes)
+     val slides = bannerViewModel.slides
+     val rowOrder = remember(HomeSettings.changes) { HomeSettings.rowOrder(context) }
++    val isTv = remember(context) { DeviceUtils.isTv(context) }
++    // On a phone the content starts below the status bar; the TV handles its own safe area.
++    val statusTop = if (isTv) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+     // YouTube rows (official API via your Google account; videos play in SmartTube).
+     val signedInYouTube = remember(resumes, CloudSync.restored) { GoogleAuth.hasYouTube(context) }
+     val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
+@@ -149,11 +156,15 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+     Box(Modifier.fillMaxSize()) {
+         LazyColumn(
+             modifier = Modifier.fillMaxSize(),
+-            contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp),
++            contentPadding = PaddingValues(top = 16.dp + statusTop, bottom = 40.dp),
+             verticalArrangement = Arrangement.spacedBy(18.dp)
+         ) {
+             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
+-            item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
++            item(key = "home-hero") {
++                Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
++                    HomeBanner(navController, bannerViewModel)
++                }
++            }
+             // SmartTube / YouTube rows, as one movable group.
+             val youtubeBlock: LazyListScope.() -> Unit = {
+             if (smartTubeRows.isNotEmpty()) {
+@@ -522,6 +533,18 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
+         if (editing) {
+             Text(stringResource(R.string.tray_reorder_hint), color = Color(0xFFFFB46B), fontSize = 13.sp,
+                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
++            // Touch screens have no D-pad: the same moves as buttons.
++            val picked = grabbed
++            if (picked != null) {
++                Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                    listOf("◀" to -1, "▶" to 1).forEach { (label, delta) ->
++                        Text(label, color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center,
++                            modifier = Modifier.size(width = 56.dp, height = 40.dp).clip(RoundedCornerShape(10.dp))
++                                .background(Color.White.copy(alpha = 0.16f))
++                                .clickable { move(picked, delta) }.padding(top = 8.dp))
++                    }
++                }
++            }
+         }
+         Spacer(Modifier.height(8.dp))
+         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(panel)
+@@ -674,7 +697,8 @@ private fun AppLibraryDialog(apps: List<LauncherApp>, onDismiss: () -> Unit) {
+         Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.25f)))
+     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+-            .padding(horizontal = 56.dp, vertical = 32.dp)) {
++            .padding(horizontal = if (DeviceUtils.isTv(context)) 56.dp else 12.dp,
++                vertical = if (DeviceUtils.isTv(context)) 32.dp else 24.dp)) {
+             Column(Modifier.fillMaxSize().clip(shape).background(Color(0xFF17110D).copy(alpha = 0.86f))
+                 .border(1.dp, rim, shape).padding(24.dp)) {
+                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+@@ -685,7 +709,7 @@ private fun AppLibraryDialog(apps: List<LauncherApp>, onDismiss: () -> Unit) {
+                 }
+                 Spacer(Modifier.height(14.dp))
+                 LazyVerticalGrid(
+-                    columns = GridCells.Fixed(6),
++                    columns = GridCells.Fixed(if (DeviceUtils.isTv(context)) 6 else 3),
+                     contentPadding = PaddingValues(10.dp),
+                     horizontalArrangement = Arrangement.spacedBy(14.dp),
+                     verticalArrangement = Arrangement.spacedBy(14.dp),
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+index 514d695..fcf0ab8 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+@@ -66,6 +66,7 @@ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.launch
+ import com.dark.darknama.utils.CloudSync
++import com.dark.darknama.utils.DeviceUtils
+ import com.dark.darknama.utils.GeminiLauncher
+ import com.dark.darknama.utils.GoogleAuth
+ import com.dark.darknama.utils.GoogleDeviceCode
+@@ -106,6 +107,7 @@ object HomeEvents {
+ @Composable
+ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+     val context = LocalContext.current
++    val isTv = remember(context) { DeviceUtils.isTv(context) }
+     var profileTick by remember { mutableIntStateOf(0) }
+     val greetingName = remember(profileTick) { ProfileStore.greetingName(context) }
+     val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
+@@ -143,58 +145,95 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+     }
+     fun go(route: String) { navController.navigate(route) { launchSingleTop = true } }
+ 
+-    Row(
+-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+-        verticalAlignment = Alignment.CenterVertically
+-    ) {
+-        val profileLabel = stringResource(R.string.profile_title)
+-        ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
+-        Spacer(Modifier.width(14.dp))
+-        Column(Modifier.weight(1f)) {
+-            Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
+-                .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
+-                fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+-            // Clock, date, weather and the shortcuts share one row, so they sit on the same centre line.
+-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+-                Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
+-                Spacer(Modifier.width(12.dp))
+-                Column {
+-                    Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
+-                        fontWeight = FontWeight.Medium, maxLines = 1)
+-                    Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
+-                }
+-                Spacer(Modifier.width(16.dp))
+-                WeatherChip()
+-                Spacer(Modifier.weight(1f))
+-                Box {
+-                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+-                        val movies = stringResource(R.string.movies)
+-                        val series = stringResource(R.string.series)
+-                        val live = stringResource(R.string.live_tv)
+-                        val search = stringResource(R.string.search)
+-                        val favorites = stringResource(R.string.favorites)
+-                        val apps = stringResource(R.string.home_all_apps)
+-                        val notifications = stringResource(R.string.notifications_title)
+-                        val settings = stringResource(R.string.settings)
+-                        val gemini = stringResource(R.string.gemini)
+-                        MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
+-                        MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
+-                        MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
+-                        MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
+-                        MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
+-                        Spacer(Modifier.width(6.dp))
+-                        MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
+-                        MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+-                            track(notifications), badge = updateState.release != null) { showNotifications = true }
+-                        MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+-                        MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
++    if (isTv) {
++        Row(
++            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            val profileLabel = stringResource(R.string.profile_title)
++            ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
++            Spacer(Modifier.width(14.dp))
++            Column(Modifier.weight(1f)) {
++                Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
++                    .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
++                    fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
++                // Clock, date, weather and the shortcuts share one row, so they sit on the same centre line.
++                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
++                    Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
++                    Spacer(Modifier.width(12.dp))
++                    Column {
++                        Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
++                            fontWeight = FontWeight.Medium, maxLines = 1)
++                        Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
++                    }
++                    Spacer(Modifier.width(16.dp))
++                    WeatherChip()
++                    Spacer(Modifier.weight(1f))
++                    Box {
++                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
++                            val movies = stringResource(R.string.movies)
++                            val series = stringResource(R.string.series)
++                            val live = stringResource(R.string.live_tv)
++                            val search = stringResource(R.string.search)
++                            val favorites = stringResource(R.string.favorites)
++                            val apps = stringResource(R.string.home_all_apps)
++                            val notifications = stringResource(R.string.notifications_title)
++                            val settings = stringResource(R.string.settings)
++                            val gemini = stringResource(R.string.gemini)
++                            MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
++                            MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
++                            MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
++                            MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
++                            MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
++                            Spacer(Modifier.width(6.dp))
++                            MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
++                            MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
++                                track(notifications), badge = updateState.release != null) { showNotifications = true }
++                            MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
++                            MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
++                        }
++                        // The focused shortcut's name hangs under the icons without moving them.
++                        Text(focusedLabel ?: "", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
++                            maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 18.dp, x = (-4).dp))
+                     }
+-                    // The focused shortcut's name hangs under the icons without moving them.
+-                    Text(focusedLabel ?: "", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+-                        maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 18.dp, x = (-4).dp))
+                 }
+             }
+         }
++
++    } else {
++        // Phone: the same header, reflowed to fit. The bottom bar carries Movies, Series, Live TV,
++        // Search and Favorites, so only the shortcuts it lacks sit at the top right.
++        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                val profileLabel = stringResource(R.string.profile_title)
++                ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
++                Spacer(Modifier.width(12.dp))
++                Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
++                    .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
++                    fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
++                    modifier = Modifier.weight(1f))
++                val gemini = stringResource(R.string.gemini)
++                val notifications = stringResource(R.string.notifications_title)
++                val settings = stringResource(R.string.settings)
++                MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
++                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
++                    track(notifications), badge = updateState.release != null) { showNotifications = true }
++                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
++            }
++            Spacer(Modifier.height(6.dp))
++            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
++                Text(time, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light, maxLines = 1)
++                Spacer(Modifier.width(10.dp))
++                Column(Modifier.weight(1f, fill = false)) {
++                    Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp,
++                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
++                    Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1,
++                        overflow = TextOverflow.Ellipsis)
++                }
++                Spacer(Modifier.width(10.dp))
++                WeatherChip(compact = true)
++            }
++        }
+     }
+ 
+     if (showProfile) {
+@@ -264,7 +303,7 @@ private fun ProfileButton(name: String, picture: String, label: String, onFocus:
+ }
+ 
+ @Composable
+-private fun WeatherChip() {
++private fun WeatherChip(compact: Boolean = false) {
+     val context = LocalContext.current
+     val weather by produceState<WeatherInfo?>(WeatherRepository.cached(context), WeatherRepository.changes) {
+         while (true) {
+@@ -276,16 +315,19 @@ private fun WeatherChip() {
+     val info = weather ?: return
+     Row(
+         modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.10f))
+-            .padding(horizontal = 12.dp, vertical = 6.dp),
++            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 4.dp else 6.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+-        Text(info.emoji, fontSize = 24.sp)
+-        Spacer(Modifier.width(8.dp))
++        Text(info.emoji, fontSize = if (compact) 18.sp else 24.sp)
++        Spacer(Modifier.width(if (compact) 5.dp else 8.dp))
+         Column {
+-            Text("${info.temperature}°", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+-            info.city?.let {
+-                Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1,
+-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.width(72.dp))
++            Text("${info.temperature}°", color = Color.White, fontSize = if (compact) 16.sp else 20.sp,
++                fontWeight = FontWeight.SemiBold, maxLines = 1)
++            if (!compact) {
++                info.city?.let {
++                    Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1,
++                        overflow = TextOverflow.Ellipsis, modifier = Modifier.width(72.dp))
++                }
+             }
+         }
+     }
