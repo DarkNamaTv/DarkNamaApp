@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -203,6 +204,39 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     } else {
         // Phone: the same header, reflowed to fit. The bottom bar carries Movies, Series, Live TV,
         // Search and Favorites, so only the shortcuts it lacks sit at the top right.
+        val landscape = LocalConfiguration.current.screenWidthDp >= 560
+        if (landscape) {
+            // Landscape: profile, greeting, clock, date and weather share one row.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                val profileLabel = stringResource(R.string.profile_title)
+                ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
+                        .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 11.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(time, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, maxLines = 1)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        WeatherChip(compact = true)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                val gemini = stringResource(R.string.gemini)
+                val notifications = stringResource(R.string.notifications_title)
+                val settings = stringResource(R.string.settings)
+                MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                    track(notifications), badge = updateState.release != null) { showNotifications = true }
+                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+            }
+        } else
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val profileLabel = stringResource(R.string.profile_title)

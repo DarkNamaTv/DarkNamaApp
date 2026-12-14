@@ -82,7 +82,12 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
-fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = viewModel()) {
+fun HomeBanner(
+    navController: NavController?,
+    viewModel: HomeBannerViewModel = viewModel(),
+    /** Space the slider may use (phones); the slider keeps the artwork's 16:9 shape within it. */
+    maxHeight: androidx.compose.ui.unit.Dp? = null
+) {
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
@@ -90,7 +95,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
     LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
     if (isTv || liquid) {
         // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
-        TvHomeBanner(viewModel, touch = !isTv, onOpen = { slide ->
+        TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, onOpen = { slide ->
             when (slide) {
                 is HomeSlide.MovieSlide -> {
                     StorageUtils.saveMovieToFile(context, slide.movie)
@@ -258,6 +263,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
 private fun TvHomeBanner(
     viewModel: HomeBannerViewModel,
     touch: Boolean = false,
+    maxHeight: androidx.compose.ui.unit.Dp? = null,
     onOpen: (HomeSlide) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -268,10 +274,14 @@ private fun TvHomeBanner(
         // Liquid Glass: one wide hero panel instead of a letter-boxed carousel.
         val padding = if (liquid) 0.dp else maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2)
         val compact = maxWidth < 600.dp
-        val height = if (liquid && compact) (maxWidth * 0.62f).coerceIn(200.dp, 280.dp)
-            else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
-            else (maxWidth - padding * 2) * (7f / 16f)
-        val headroom = if (liquid) (if (compact) 40.dp else 48.dp) else 0.dp
+        // Phones: a 16:9 panel (the artwork's own ratio), shortened only if the screen is too low.
+        val headroom = if (liquid) (if (touch) 20.dp else 48.dp) else 0.dp
+        val height = if (liquid && touch) {
+            val ratioHeight = maxWidth * (9f / 16f)
+            (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom) else ratioHeight).coerceAtLeast(140.dp)
+        } else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
+        else (maxWidth - padding * 2) * (7f / 16f)
+        val denseHero = compact || height < 260.dp
         val edgeFadeWidth = maxWidth * 0.12f
         when {
             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(height, padding)
@@ -309,7 +319,7 @@ private fun TvHomeBanner(
                                     slide,
                                     Modifier.fillMaxSize().then(
                                         if (touch) Modifier.clickable { onOpen(slide) } else Modifier),
-                                    compact = compact)
+                                    compact = denseHero)
                                 return@HorizontalPager
                             }
                             Box(Modifier.fillMaxSize().clip(shape).glassBorder(shape)) {

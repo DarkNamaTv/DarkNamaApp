@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,27 +125,8 @@ fun LiveTvScreen(
     } else {
         val phoneHeader: @Composable () -> Unit = {
         Column {
-        MainSectionHeader(title = stringResource(R.string.live_tv),
-            navController = navController, titleIcon = Icons.Default.LiveTv,
-            actions = {
-                TvRefreshButton(onClick = viewModel::retry)
-                // Keep the VPN help action accessible with the remote.
-                val helpInteractionSource = remember { MutableInteractionSource() }
-                val isHelpFocused by helpInteractionSource.collectIsFocusedAsState()
-                IconButton(
-                    onClick = { showVpnHelpDialog = true },
-                    interactionSource = helpInteractionSource,
-                    modifier = Modifier.tvFocusItem("tv-help")
-                        .size(if (isTv) 48.dp else 40.dp)
-                        .settingsFocusBorder(isHelpFocused, CircleShape)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.HelpOutline,
-                        contentDescription = stringResource(R.string.tv_vpn_help_title),
-                        tint = if (isHelpFocused) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp))
-                }
-            })
+        // No section header on phones: just clear the status bar.
+        Spacer(Modifier.statusBarsPadding().height(4.dp))
 
         // ---------- Browse mode selector ----------
         // Horizontally scrollable so the extra "Favorites" chip always fits,

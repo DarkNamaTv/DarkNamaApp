@@ -25,6 +25,10 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.dark.darknama.R
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,75 +55,63 @@ import com.dark.darknama.ui.theme.chromeContainerColor
 import com.dark.darknama.ui.theme.contrastingOver
 import com.dark.darknama.ui.theme.glassChrome
 
-/** A 58dp content bar plus the device's gesture/navigation inset; TV keeps its rail. */
+/**
+ * A small floating capsule: icons only, the Liquid droplet as the Home button. Roughly a quarter
+ * of the old bar's width, so it takes almost no room on a landscape phone.
+ */
 @Composable
 fun BottomNavigationBar(navController: NavController) {
     val entry by navController.currentBackStackEntryAsState()
     val currentRoute = entry?.destination?.route
     val colors = MaterialTheme.colorScheme
-    val style = LocalVisualStyle.current
-    val liquid = style == VisualStyle.LIQUID_GLASS
-    // Liquid Glass floats the bar as a rounded pane above the wallpaper.
-    val shape = if (liquid) RoundedCornerShape(30.dp)
-        else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    val shape = RoundedCornerShape(50)
 
-    Box(if (liquid) Modifier.fillMaxWidth().navigationBarsPadding()
-        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp) else Modifier) {
-    Surface(modifier = Modifier.fillMaxWidth().glassChrome(shape), shape = shape,
-        color = chromeContainerColor(), tonalElevation = if (liquid) 0.dp else 3.dp) {
-        Row(Modifier.fillMaxWidth().then(if (liquid) Modifier else Modifier.navigationBarsPadding())
-            .height(58.dp).padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
-                val selected = currentRoute == screen.route
-                val interaction = remember(screen.route) { MutableInteractionSource() }
-                val focused by interaction.collectIsFocusedAsState()
-                val scale by animateFloatAsState(if (selected) 1.06f else 1f,
-                    animationSpec = tween(200), label = "nav-scale")
-                val selectedPill = colors.primary.copy(alpha = when (style) {
-                    VisualStyle.DEFAULT -> 1f
-                    VisualStyle.GLASS -> 0.88f
-                    VisualStyle.NEON_GLASS -> 0.78f
-                    VisualStyle.LIQUID_GLASS -> 0.92f
-                })
-                val pill by animateColorAsState(if (selected) selectedPill else Color.Transparent,
-                    animationSpec = tween(200), label = "nav-pill")
-                // onPrimary is derived from an opaque accent; glass pills are translucent.
-                // Use the *visible* composited fill to keep icons and labels readable.
-                val foreground by animateColorAsState(
-                    if (selected) contrastingOver(selectedPill, colors.surface, colors.background)
-                    else colors.onSurfaceVariant,
-                    animationSpec = tween(200), label = "nav-content")
-                val pillShape = RoundedCornerShape(18.dp)
-                Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp)
-                    .settingsFocusBorder(focused, pillShape).clip(pillShape)
-                    .background(pill, pillShape)
-                    .selectable(selected = selected, interactionSource = interaction,
-                        indication = null, role = Role.Tab) {
-                        if (!selected) navController.navigate(screen.route) {
-                            launchSingleTop = true
-                            restoreState = true
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
+    Box(
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 2.dp, bottom = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(modifier = Modifier.glassChrome(shape), shape = shape, color = chromeContainerColor()) {
+            Row(
+                Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
+                    val selected = currentRoute == screen.route
+                    val interaction = remember(screen.route) { MutableInteractionSource() }
+                    val focused by interaction.collectIsFocusedAsState()
+                    val pill by animateColorAsState(
+                        if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent,
+                        animationSpec = tween(180), label = "nav-pill")
+                    val tint by animateColorAsState(
+                        if (selected) colors.primary else colors.onSurfaceVariant,
+                        animationSpec = tween(180), label = "nav-tint")
+                    Box(
+                        Modifier.size(38.dp).settingsFocusBorder(focused, CircleShape).clip(CircleShape)
+                            .background(pill, CircleShape)
+                            .selectable(selected = selected, interactionSource = interaction,
+                                indication = null, role = Role.Tab) {
+                                if (!selected) navController.navigate(screen.route) {
+                                    launchSingleTop = true
+                                    restoreState = true
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (screen == AppScreens.Home) {
+                            Image(painter = painterResource(R.drawable.splash_logo),
+                                contentDescription = stringResource(screen.resourceId),
+                                modifier = Modifier.size(if (selected) 24.dp else 21.dp))
+                        } else {
+                            Icon(screen.icon ?: Icons.Default.Movie, contentDescription = stringResource(screen.resourceId),
+                                tint = tint, modifier = Modifier.size(21.dp))
                         }
-                    }, contentAlignment = Alignment.Center) {
-                    Column(Modifier.fillMaxSize().scale(scale),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center) {
-                        Icon(screen.icon ?: Icons.Default.Movie, contentDescription = null,
-                            tint = foreground, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.height(2.dp))
-                        Text(stringResource(screen.resourceId), modifier = Modifier.fillMaxWidth(),
-                            color = foreground, fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center)
                     }
                 }
             }
         }
-    }
     }
 }

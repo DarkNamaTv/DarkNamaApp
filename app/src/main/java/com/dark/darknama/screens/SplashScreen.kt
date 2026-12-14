@@ -57,7 +57,11 @@ fun SplashScreen(
     backgroundColor: Color
 ) {
     val context = LocalContext.current
-    var showWelcomeSlider by remember { mutableStateOf(!StorageUtils.isWelcomeCompleted(context)) }
+    // The first-run welcome pages are gone: mark them done and go straight on.
+    var showWelcomeSlider by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!StorageUtils.isWelcomeCompleted(context)) StorageUtils.saveWelcomeCompleted(context)
+    }
     var currentSlide by remember { mutableStateOf(0) }
     BackHandler(enabled = DeviceUtils.isTv(context) && showWelcomeSlider && currentSlide > 0) {
         currentSlide--
@@ -77,7 +81,7 @@ fun SplashScreen(
         // Original splash screen
         LaunchedEffect(Unit) {
             // Wait for some time before navigating
-            delay(2000)
+            delay(600)
             onTimeout()
         }
         

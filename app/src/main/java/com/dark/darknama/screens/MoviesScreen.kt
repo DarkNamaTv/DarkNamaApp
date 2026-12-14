@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -191,21 +192,8 @@ fun MoviesScreen(
 
     val phoneHeader: @Composable () -> Unit = {
         Column {
-        MainSectionHeader(title = stringResource(R.string.app_name), navController = navController,
-            actions = {
-                TvRefreshButton(onClick = { viewModel.refresh(); bannerViewModel.load() })
-                val updateInteraction = remember { MutableInteractionSource() }
-                val updateFocused by updateInteraction.collectIsFocusedAsState()
-                IconButton(onClick = { updates.checkForUpdates() },
-                    interactionSource = updateInteraction,
-                    modifier = Modifier.tvFocusItem("movies-update")
-                        .size(48.dp).settingsFocusBorder(updateFocused, androidx.compose.foundation.shape.CircleShape)) {
-                    if (updateState.checking) CircularProgressIndicator(Modifier.size(20.dp))
-                    else Icon(Icons.Default.Download,
-                        contentDescription = stringResource(R.string.check_updates),
-                        tint = MaterialTheme.colorScheme.primary)
-                }
-            })
+        // No section header on phones: just clear the status bar.
+        Spacer(Modifier.statusBarsPadding().height(4.dp))
 
         // First page of the catalogue and its companion series feed form the home slider.
         HomeBanner(navController = navController, viewModel = bannerViewModel)

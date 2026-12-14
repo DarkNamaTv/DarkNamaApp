@@ -120,7 +120,7 @@ fun LiquidHeroSlide(
                     .fillMaxHeight().aspectRatio(aspect.coerceIn(0.35f, 1.6f), matchHeightConstraintsFirst = true)
                     .graphicsLayer {
                         // Grows out of the panel's top edge, springing in from the right.
-                        val s = 1.10f + 0.06f * appear
+                        val s = if (compact) 1.03f + 0.03f * appear else 1.10f + 0.06f * appear
                         scaleX = s; scaleY = s
                         transformOrigin = TransformOrigin(0.5f, 1f)
                         translationX = (1f - appear) * 80.dp.toPx()

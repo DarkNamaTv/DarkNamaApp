@@ -70,15 +70,10 @@ fun AppNavigation(
     ) {
         composable(AppScreens.Splash.route) { entry -> TvDestination(entry) {
             SplashScreen(onTimeout = {
-                if (DeviceUtils.isTv(context)) {
-                    // A TV remote must never go Back into the splash screen.
-                    navController.navigate(AppScreens.Home.route) {
-                        popUpTo(AppScreens.Splash.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                } else {
-                    navController.popBackStack()
-                    navController.navigate(AppScreens.Movies.route) { launchSingleTop = true }
+                // Home is the first page on every device; Back must never return to the splash.
+                navController.navigate(AppScreens.Home.route) {
+                    popUpTo(AppScreens.Splash.route) { inclusive = true }
+                    launchSingleTop = true
                 }
             }, backgroundColor = MaterialTheme.colorScheme.background)
         } }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,10 +153,8 @@ fun SeriesScreen(
 
     val phoneHeader: @Composable () -> Unit = {
         Column {
-        MainSectionHeader(title = stringResource(com.dark.darknama.R.string.app_name),
-            navController = navController, actions = {
-                TvRefreshButton(onClick = viewModel::refresh)
-            })
+        // No section header on phones: just clear the status bar.
+        Spacer(Modifier.statusBarsPadding().height(4.dp))
 
         // Genre filter section
         GenreFilterSection(

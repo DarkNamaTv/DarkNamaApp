@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -153,16 +154,20 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             .sortedByDescending { it.updatedAt }.take(12)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Room for the slider on a phone: the screen minus status bar, header and gaps.
+        val landscape = maxWidth >= 560.dp
+        val headerHeight = if (landscape) 62.dp else 104.dp
+        val heroRoom = maxHeight - statusTop - headerHeight - 28.dp
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp + statusTop, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(top = (if (isTv) 16.dp else 6.dp) + statusTop, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 8.dp)
         ) {
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
             item(key = "home-hero") {
                 Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
-                    HomeBanner(navController, bannerViewModel)
+                    HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
                 }
             }
             // SmartTube / YouTube rows, as one movable group.
