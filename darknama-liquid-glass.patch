@@ -1,0 +1,456 @@
+diff --git a/app/src/main/java/com/dark/darknama/navigation/AppNavigation.kt b/app/src/main/java/com/dark/darknama/navigation/AppNavigation.kt
+index 225810f..ca4d606 100644
+--- a/app/src/main/java/com/dark/darknama/navigation/AppNavigation.kt
++++ b/app/src/main/java/com/dark/darknama/navigation/AppNavigation.kt
+@@ -70,15 +70,10 @@ fun AppNavigation(
+     ) {
+         composable(AppScreens.Splash.route) { entry -> TvDestination(entry) {
+             SplashScreen(onTimeout = {
+-                if (DeviceUtils.isTv(context)) {
+-                    // A TV remote must never go Back into the splash screen.
+-                    navController.navigate(AppScreens.Home.route) {
+-                        popUpTo(AppScreens.Splash.route) { inclusive = true }
+-                        launchSingleTop = true
+-                    }
+-                } else {
+-                    navController.popBackStack()
+-                    navController.navigate(AppScreens.Movies.route) { launchSingleTop = true }
++                // Home is the first page on every device; Back must never return to the splash.
++                navController.navigate(AppScreens.Home.route) {
++                    popUpTo(AppScreens.Splash.route) { inclusive = true }
++                    launchSingleTop = true
+                 }
+             }, backgroundColor = MaterialTheme.colorScheme.background)
+         } }
+diff --git a/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt b/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt
+index a6b189d..e6b6a42 100644
+--- a/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt
++++ b/app/src/main/java/com/dark/darknama/navigation/BottomNavigation.kt
+@@ -25,6 +25,10 @@ import androidx.compose.material.icons.filled.Movie
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
++import com.dark.darknama.R
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.ui.res.painterResource
++import androidx.compose.foundation.Image
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+@@ -51,75 +55,63 @@ import com.dark.darknama.ui.theme.chromeContainerColor
+ import com.dark.darknama.ui.theme.contrastingOver
+ import com.dark.darknama.ui.theme.glassChrome
+ 
+-/** A 58dp content bar plus the device's gesture/navigation inset; TV keeps its rail. */
++/**
++ * A small floating capsule: icons only, the Liquid droplet as the Home button. Roughly a quarter
++ * of the old bar's width, so it takes almost no room on a landscape phone.
++ */
+ @Composable
+ fun BottomNavigationBar(navController: NavController) {
+     val entry by navController.currentBackStackEntryAsState()
+     val currentRoute = entry?.destination?.route
+     val colors = MaterialTheme.colorScheme
+-    val style = LocalVisualStyle.current
+-    val liquid = style == VisualStyle.LIQUID_GLASS
+-    // Liquid Glass floats the bar as a rounded pane above the wallpaper.
+-    val shape = if (liquid) RoundedCornerShape(30.dp)
+-        else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
++    val shape = RoundedCornerShape(50)
+ 
+-    Box(if (liquid) Modifier.fillMaxWidth().navigationBarsPadding()
+-        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp) else Modifier) {
+-    Surface(modifier = Modifier.fillMaxWidth().glassChrome(shape), shape = shape,
+-        color = chromeContainerColor(), tonalElevation = if (liquid) 0.dp else 3.dp) {
+-        Row(Modifier.fillMaxWidth().then(if (liquid) Modifier else Modifier.navigationBarsPadding())
+-            .height(58.dp).padding(horizontal = 6.dp),
+-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+-            verticalAlignment = Alignment.CenterVertically) {
+-            AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
+-                val selected = currentRoute == screen.route
+-                val interaction = remember(screen.route) { MutableInteractionSource() }
+-                val focused by interaction.collectIsFocusedAsState()
+-                val scale by animateFloatAsState(if (selected) 1.06f else 1f,
+-                    animationSpec = tween(200), label = "nav-scale")
+-                val selectedPill = colors.primary.copy(alpha = when (style) {
+-                    VisualStyle.DEFAULT -> 1f
+-                    VisualStyle.GLASS -> 0.88f
+-                    VisualStyle.NEON_GLASS -> 0.78f
+-                    VisualStyle.LIQUID_GLASS -> 0.92f
+-                })
+-                val pill by animateColorAsState(if (selected) selectedPill else Color.Transparent,
+-                    animationSpec = tween(200), label = "nav-pill")
+-                // onPrimary is derived from an opaque accent; glass pills are translucent.
+-                // Use the *visible* composited fill to keep icons and labels readable.
+-                val foreground by animateColorAsState(
+-                    if (selected) contrastingOver(selectedPill, colors.surface, colors.background)
+-                    else colors.onSurfaceVariant,
+-                    animationSpec = tween(200), label = "nav-content")
+-                val pillShape = RoundedCornerShape(18.dp)
+-                Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp)
+-                    .settingsFocusBorder(focused, pillShape).clip(pillShape)
+-                    .background(pill, pillShape)
+-                    .selectable(selected = selected, interactionSource = interaction,
+-                        indication = null, role = Role.Tab) {
+-                        if (!selected) navController.navigate(screen.route) {
+-                            launchSingleTop = true
+-                            restoreState = true
+-                            popUpTo(navController.graph.findStartDestination().id) {
+-                                saveState = true
+-                            }
++    Box(
++        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 2.dp, bottom = 6.dp),
++        contentAlignment = Alignment.Center
++    ) {
++        Surface(modifier = Modifier.glassChrome(shape), shape = shape, color = chromeContainerColor()) {
++            Row(
++                Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
++                horizontalArrangement = Arrangement.spacedBy(2.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
++                    val selected = currentRoute == screen.route
++                    val interaction = remember(screen.route) { MutableInteractionSource() }
++                    val focused by interaction.collectIsFocusedAsState()
++                    val pill by animateColorAsState(
++                        if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent,
++                        animationSpec = tween(180), label = "nav-pill")
++                    val tint by animateColorAsState(
++                        if (selected) colors.primary else colors.onSurfaceVariant,
++                        animationSpec = tween(180), label = "nav-tint")
++                    Box(
++                        Modifier.size(38.dp).settingsFocusBorder(focused, CircleShape).clip(CircleShape)
++                            .background(pill, CircleShape)
++                            .selectable(selected = selected, interactionSource = interaction,
++                                indication = null, role = Role.Tab) {
++                                if (!selected) navController.navigate(screen.route) {
++                                    launchSingleTop = true
++                                    restoreState = true
++                                    popUpTo(navController.graph.findStartDestination().id) {
++                                        saveState = true
++                                    }
++                                }
++                            },
++                        contentAlignment = Alignment.Center
++                    ) {
++                        if (screen == AppScreens.Home) {
++                            Image(painter = painterResource(R.drawable.splash_logo),
++                                contentDescription = stringResource(screen.resourceId),
++                                modifier = Modifier.size(if (selected) 24.dp else 21.dp))
++                        } else {
++                            Icon(screen.icon ?: Icons.Default.Movie, contentDescription = stringResource(screen.resourceId),
++                                tint = tint, modifier = Modifier.size(21.dp))
+                         }
+-                    }, contentAlignment = Alignment.Center) {
+-                    Column(Modifier.fillMaxSize().scale(scale),
+-                        horizontalAlignment = Alignment.CenterHorizontally,
+-                        verticalArrangement = Arrangement.Center) {
+-                        Icon(screen.icon ?: Icons.Default.Movie, contentDescription = null,
+-                            tint = foreground, modifier = Modifier.size(22.dp))
+-                        Spacer(Modifier.height(2.dp))
+-                        Text(stringResource(screen.resourceId), modifier = Modifier.fillMaxWidth(),
+-                            color = foreground, fontSize = 11.sp,
+-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+-                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+-                            textAlign = TextAlign.Center)
+                     }
+                 }
+             }
+         }
+     }
+-    }
+ }
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+index 9272347..285b394 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+@@ -82,7 +82,12 @@ import kotlinx.coroutines.launch
+ import java.util.Locale
+ 
+ @Composable
+-fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = viewModel()) {
++fun HomeBanner(
++    navController: NavController?,
++    viewModel: HomeBannerViewModel = viewModel(),
++    /** Space the slider may use (phones); the slider keeps the artwork's 16:9 shape within it. */
++    maxHeight: androidx.compose.ui.unit.Dp? = null
++) {
+     val context = LocalContext.current
+     val isTv = remember(context) { DeviceUtils.isTv(context) }
+     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+@@ -90,7 +95,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+     LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
+     if (isTv || liquid) {
+         // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
+-        TvHomeBanner(viewModel, touch = !isTv, onOpen = { slide ->
++        TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, onOpen = { slide ->
+             when (slide) {
+                 is HomeSlide.MovieSlide -> {
+                     StorageUtils.saveMovieToFile(context, slide.movie)
+@@ -258,6 +263,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+ private fun TvHomeBanner(
+     viewModel: HomeBannerViewModel,
+     touch: Boolean = false,
++    maxHeight: androidx.compose.ui.unit.Dp? = null,
+     onOpen: (HomeSlide) -> Unit = {}
+ ) {
+     val context = LocalContext.current
+@@ -268,10 +274,14 @@ private fun TvHomeBanner(
+         // Liquid Glass: one wide hero panel instead of a letter-boxed carousel.
+         val padding = if (liquid) 0.dp else maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2)
+         val compact = maxWidth < 600.dp
+-        val height = if (liquid && compact) (maxWidth * 0.62f).coerceIn(200.dp, 280.dp)
+-            else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
+-            else (maxWidth - padding * 2) * (7f / 16f)
+-        val headroom = if (liquid) (if (compact) 40.dp else 48.dp) else 0.dp
++        // Phones: a 16:9 panel (the artwork's own ratio), shortened only if the screen is too low.
++        val headroom = if (liquid) (if (touch) 20.dp else 48.dp) else 0.dp
++        val height = if (liquid && touch) {
++            val ratioHeight = maxWidth * (9f / 16f)
++            (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom) else ratioHeight).coerceAtLeast(140.dp)
++        } else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
++        else (maxWidth - padding * 2) * (7f / 16f)
++        val denseHero = compact || height < 260.dp
+         val edgeFadeWidth = maxWidth * 0.12f
+         when {
+             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(height, padding)
+@@ -309,7 +319,7 @@ private fun TvHomeBanner(
+                                     slide,
+                                     Modifier.fillMaxSize().then(
+                                         if (touch) Modifier.clickable { onOpen(slide) } else Modifier),
+-                                    compact = compact)
++                                    compact = denseHero)
+                                 return@HorizontalPager
+                             }
+                             Box(Modifier.fillMaxSize().clip(shape).glassBorder(shape)) {
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+index fe397c9..8a16a83 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.interaction.collectIsFocusedAsState
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxWithConstraints
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.WindowInsets
+@@ -153,16 +154,20 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+             .sortedByDescending { it.updatedAt }.take(12)
+     }
+ 
+-    Box(Modifier.fillMaxSize()) {
++    BoxWithConstraints(Modifier.fillMaxSize()) {
++        // Room for the slider on a phone: the screen minus status bar, header and gaps.
++        val landscape = maxWidth >= 560.dp
++        val headerHeight = if (landscape) 62.dp else 104.dp
++        val heroRoom = maxHeight - statusTop - headerHeight - 28.dp
+         LazyColumn(
+             modifier = Modifier.fillMaxSize(),
+-            contentPadding = PaddingValues(top = 16.dp + statusTop, bottom = 40.dp),
+-            verticalArrangement = Arrangement.spacedBy(18.dp)
++            contentPadding = PaddingValues(top = (if (isTv) 16.dp else 6.dp) + statusTop, bottom = 40.dp),
++            verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 8.dp)
+         ) {
+             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
+             item(key = "home-hero") {
+                 Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
+-                    HomeBanner(navController, bannerViewModel)
++                    HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                 }
+             }
+             // SmartTube / YouTube rows, as one movable group.
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+index fcf0ab8..9bf8852 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontWeight
+@@ -203,6 +204,39 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+     } else {
+         // Phone: the same header, reflowed to fit. The bottom bar carries Movies, Series, Live TV,
+         // Search and Favorites, so only the shortcuts it lacks sit at the top right.
++        val landscape = LocalConfiguration.current.screenWidthDp >= 560
++        if (landscape) {
++            // Landscape: profile, greeting, clock, date and weather share one row.
++            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
++                val profileLabel = stringResource(R.string.profile_title)
++                ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
++                Spacer(Modifier.width(12.dp))
++                Column {
++                    Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
++                        .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
++                        fontSize = 11.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        Text(time, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, maxLines = 1)
++                        Spacer(Modifier.width(10.dp))
++                        Column {
++                            Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp,
++                                fontWeight = FontWeight.Medium, maxLines = 1)
++                            Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
++                        }
++                        Spacer(Modifier.width(12.dp))
++                        WeatherChip(compact = true)
++                    }
++                }
++                Spacer(Modifier.weight(1f))
++                val gemini = stringResource(R.string.gemini)
++                val notifications = stringResource(R.string.notifications_title)
++                val settings = stringResource(R.string.settings)
++                MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
++                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
++                    track(notifications), badge = updateState.release != null) { showNotifications = true }
++                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
++            }
++        } else
+         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+             Row(verticalAlignment = Alignment.CenterVertically) {
+                 val profileLabel = stringResource(R.string.profile_title)
+diff --git a/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt b/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt
+index 04ec18f..a130bb5 100644
+--- a/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt
++++ b/app/src/main/java/com/dark/darknama/screens/LiquidHeroSlide.kt
+@@ -120,7 +120,7 @@ fun LiquidHeroSlide(
+                     .fillMaxHeight().aspectRatio(aspect.coerceIn(0.35f, 1.6f), matchHeightConstraintsFirst = true)
+                     .graphicsLayer {
+                         // Grows out of the panel's top edge, springing in from the right.
+-                        val s = 1.10f + 0.06f * appear
++                        val s = if (compact) 1.03f + 0.03f * appear else 1.10f + 0.06f * appear
+                         scaleX = s; scaleY = s
+                         transformOrigin = TransformOrigin(0.5f, 1f)
+                         translationX = (1f - appear) * 80.dp.toPx()
+diff --git a/app/src/main/java/com/dark/darknama/screens/LiveTvScreen.kt b/app/src/main/java/com/dark/darknama/screens/LiveTvScreen.kt
+index 5aeec23..bc4749f 100644
+--- a/app/src/main/java/com/dark/darknama/screens/LiveTvScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/LiveTvScreen.kt
+@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.statusBarsPadding
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+@@ -124,27 +125,8 @@ fun LiveTvScreen(
+     } else {
+         val phoneHeader: @Composable () -> Unit = {
+         Column {
+-        MainSectionHeader(title = stringResource(R.string.live_tv),
+-            navController = navController, titleIcon = Icons.Default.LiveTv,
+-            actions = {
+-                TvRefreshButton(onClick = viewModel::retry)
+-                // Keep the VPN help action accessible with the remote.
+-                val helpInteractionSource = remember { MutableInteractionSource() }
+-                val isHelpFocused by helpInteractionSource.collectIsFocusedAsState()
+-                IconButton(
+-                    onClick = { showVpnHelpDialog = true },
+-                    interactionSource = helpInteractionSource,
+-                    modifier = Modifier.tvFocusItem("tv-help")
+-                        .size(if (isTv) 48.dp else 40.dp)
+-                        .settingsFocusBorder(isHelpFocused, CircleShape)
+-                ) {
+-                    Icon(Icons.AutoMirrored.Filled.HelpOutline,
+-                        contentDescription = stringResource(R.string.tv_vpn_help_title),
+-                        tint = if (isHelpFocused) MaterialTheme.colorScheme.primary
+-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+-                        modifier = Modifier.size(24.dp))
+-                }
+-            })
++        // No section header on phones: just clear the status bar.
++        Spacer(Modifier.statusBarsPadding().height(4.dp))
+ 
+         // ---------- Browse mode selector ----------
+         // Horizontally scrollable so the extra "Favorites" chip always fits,
+diff --git a/app/src/main/java/com/dark/darknama/screens/MoviesScreen.kt b/app/src/main/java/com/dark/darknama/screens/MoviesScreen.kt
+index 91fca84..47e8423 100644
+--- a/app/src/main/java/com/dark/darknama/screens/MoviesScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/MoviesScreen.kt
+@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.statusBarsPadding
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -191,21 +192,8 @@ fun MoviesScreen(
+ 
+     val phoneHeader: @Composable () -> Unit = {
+         Column {
+-        MainSectionHeader(title = stringResource(R.string.app_name), navController = navController,
+-            actions = {
+-                TvRefreshButton(onClick = { viewModel.refresh(); bannerViewModel.load() })
+-                val updateInteraction = remember { MutableInteractionSource() }
+-                val updateFocused by updateInteraction.collectIsFocusedAsState()
+-                IconButton(onClick = { updates.checkForUpdates() },
+-                    interactionSource = updateInteraction,
+-                    modifier = Modifier.tvFocusItem("movies-update")
+-                        .size(48.dp).settingsFocusBorder(updateFocused, androidx.compose.foundation.shape.CircleShape)) {
+-                    if (updateState.checking) CircularProgressIndicator(Modifier.size(20.dp))
+-                    else Icon(Icons.Default.Download,
+-                        contentDescription = stringResource(R.string.check_updates),
+-                        tint = MaterialTheme.colorScheme.primary)
+-                }
+-            })
++        // No section header on phones: just clear the status bar.
++        Spacer(Modifier.statusBarsPadding().height(4.dp))
+ 
+         // First page of the catalogue and its companion series feed form the home slider.
+         HomeBanner(navController = navController, viewModel = bannerViewModel)
+diff --git a/app/src/main/java/com/dark/darknama/screens/SeriesScreen.kt b/app/src/main/java/com/dark/darknama/screens/SeriesScreen.kt
+index e618105..5997851 100644
+--- a/app/src/main/java/com/dark/darknama/screens/SeriesScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/SeriesScreen.kt
+@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.statusBarsPadding
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -152,10 +153,8 @@ fun SeriesScreen(
+ 
+     val phoneHeader: @Composable () -> Unit = {
+         Column {
+-        MainSectionHeader(title = stringResource(com.dark.darknama.R.string.app_name),
+-            navController = navController, actions = {
+-                TvRefreshButton(onClick = viewModel::refresh)
+-            })
++        // No section header on phones: just clear the status bar.
++        Spacer(Modifier.statusBarsPadding().height(4.dp))
+ 
+         // Genre filter section
+         GenreFilterSection(
+diff --git a/app/src/main/java/com/dark/darknama/screens/SplashScreen.kt b/app/src/main/java/com/dark/darknama/screens/SplashScreen.kt
+index 8d71cca..4deda73 100644
+--- a/app/src/main/java/com/dark/darknama/screens/SplashScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/SplashScreen.kt
+@@ -57,7 +57,11 @@ fun SplashScreen(
+     backgroundColor: Color
+ ) {
+     val context = LocalContext.current
+-    var showWelcomeSlider by remember { mutableStateOf(!StorageUtils.isWelcomeCompleted(context)) }
++    // The first-run welcome pages are gone: mark them done and go straight on.
++    var showWelcomeSlider by remember { mutableStateOf(false) }
++    LaunchedEffect(Unit) {
++        if (!StorageUtils.isWelcomeCompleted(context)) StorageUtils.saveWelcomeCompleted(context)
++    }
+     var currentSlide by remember { mutableStateOf(0) }
+     BackHandler(enabled = DeviceUtils.isTv(context) && showWelcomeSlider && currentSlide > 0) {
+         currentSlide--
+@@ -77,7 +81,7 @@ fun SplashScreen(
+         // Original splash screen
+         LaunchedEffect(Unit) {
+             // Wait for some time before navigating
+-            delay(2000)
++            delay(600)
+             onTimeout()
+         }
+         
