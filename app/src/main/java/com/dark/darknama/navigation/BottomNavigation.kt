@@ -71,7 +71,7 @@ fun BottomNavigationBar(navController: NavController) {
             .height(58.dp).padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            AppScreens.screens.filter { it.showBottomBar }.forEach { screen ->
+            AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
                 val selected = currentRoute == screen.route
                 val interaction = remember(screen.route) { MutableInteractionSource() }
                 val focused by interaction.collectIsFocusedAsState()

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -87,8 +88,21 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
     // The slider source (latest / YouTube) can change in Settings or arrive from the cloud copy.
     LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
-    if (isTv) {
-        TvHomeBanner(viewModel)
+    if (isTv || liquid) {
+        // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
+        TvHomeBanner(viewModel, touch = !isTv, onOpen = { slide ->
+            when (slide) {
+                is HomeSlide.MovieSlide -> {
+                    StorageUtils.saveMovieToFile(context, slide.movie)
+                    navController?.navigate("single_movie/${slide.movie.id}")
+                }
+                is HomeSlide.SeriesSlide -> {
+                    StorageUtils.saveSeriesToFile(context, slide.series)
+                    navController?.navigate("single_series/${slide.series.id}")
+                }
+                is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
+            }
+        })
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -241,7 +255,11 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
 
 /** Decorative TV carousel: it never enters the D-pad focus tree. */
 @Composable
-private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+private fun TvHomeBanner(
+    viewModel: HomeBannerViewModel,
+    touch: Boolean = false,
+    onOpen: (HomeSlide) -> Unit = {}
+) {
     val context = LocalContext.current
     val slides = viewModel.heroSlides
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
@@ -249,9 +267,11 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Liquid Glass: one wide hero panel instead of a letter-boxed carousel.
         val padding = if (liquid) 0.dp else maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2)
-        val height = if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
+        val compact = maxWidth < 600.dp
+        val height = if (liquid && compact) (maxWidth * 0.62f).coerceIn(200.dp, 280.dp)
+            else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
             else (maxWidth - padding * 2) * (7f / 16f)
-        val headroom = if (liquid) 48.dp else 0.dp
+        val headroom = if (liquid) (if (compact) 40.dp else 48.dp) else 0.dp
         val edgeFadeWidth = maxWidth * 0.12f
         when {
             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(height, padding)
@@ -268,6 +288,7 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
                 LaunchedEffect(pager, slides.size, intervalMs) {
                     if (slides.size > 1 && intervalMs > 0L) while (true) {
                         delay(intervalMs)
+                        if (pager.isScrollInProgress) continue // the user is swiping
                         if (pager.currentPage == Int.MAX_VALUE - 1) pager.scrollToPage(initialPage)
                         else pager.animateScrollToPage(pager.currentPage + 1)
                     }
@@ -277,14 +298,18 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
                 }
                 Column {
                     Box(Modifier.fillMaxWidth().height(height + headroom)) {
-                        HorizontalPager(state = pager, userScrollEnabled = false,
+                        HorizontalPager(state = pager, userScrollEnabled = touch,
                             contentPadding = PaddingValues(start = padding, end = padding, top = headroom),
                             pageSpacing = if (liquid) 16.dp else 8.dp,
                             modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }) { page ->
                             val slide = slides[page % slides.size]
                             val shape = RoundedCornerShape(18.dp)
                             if (liquid) {
-                                LiquidHeroSlide(slide, Modifier.fillMaxSize())
+                                LiquidHeroSlide(
+                                    slide,
+                                    Modifier.fillMaxSize().then(
+                                        if (touch) Modifier.clickable { onOpen(slide) } else Modifier),
+                                    compact = compact)
                                 return@HorizontalPager
                             }
                             Box(Modifier.fillMaxSize().clip(shape).glassBorder(shape)) {

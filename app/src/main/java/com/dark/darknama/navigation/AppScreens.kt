@@ -137,6 +137,9 @@ sealed class AppScreens(
         val screens = listOf(Movies, Series, LiveTv, Search, Favorites)
         val sidebarScreens = listOf(Home) + screens + Settings
 
+        /** Phone bottom bar: Home first, then the sections. */
+        val bottomBarScreens = listOf(Home) + screens
+
         /** Keep the parent section highlighted while visiting a detail or settings page. */
         fun sectionForRoute(route: String?): AppScreens = when {
             route == Home.route -> Home

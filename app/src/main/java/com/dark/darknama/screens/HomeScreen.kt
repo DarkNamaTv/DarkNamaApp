@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import com.dark.darknama.utils.DeviceUtils
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -124,6 +128,9 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
     val rowOrder = remember(HomeSettings.changes) { HomeSettings.rowOrder(context) }
+    val isTv = remember(context) { DeviceUtils.isTv(context) }
+    // On a phone the content starts below the status bar; the TV handles its own safe area.
+    val statusTop = if (isTv) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // YouTube rows (official API via your Google account; videos play in SmartTube).
     val signedInYouTube = remember(resumes, CloudSync.restored) { GoogleAuth.hasYouTube(context) }
     val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
@@ -149,11 +156,15 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp),
+            contentPadding = PaddingValues(top = 16.dp + statusTop, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
-            item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
+            item(key = "home-hero") {
+                Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
+                    HomeBanner(navController, bannerViewModel)
+                }
+            }
             // SmartTube / YouTube rows, as one movable group.
             val youtubeBlock: LazyListScope.() -> Unit = {
             if (smartTubeRows.isNotEmpty()) {
@@ -522,6 +533,18 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
         if (editing) {
             Text(stringResource(R.string.tray_reorder_hint), color = Color(0xFFFFB46B), fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
+            // Touch screens have no D-pad: the same moves as buttons.
+            val picked = grabbed
+            if (picked != null) {
+                Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("◀" to -1, "▶" to 1).forEach { (label, delta) ->
+                        Text(label, color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.size(width = 56.dp, height = 40.dp).clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .clickable { move(picked, delta) }.padding(top = 8.dp))
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(panel)
@@ -674,7 +697,8 @@ private fun AppLibraryDialog(apps: List<LauncherApp>, onDismiss: () -> Unit) {
         Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.25f)))
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
-            .padding(horizontal = 56.dp, vertical = 32.dp)) {
+            .padding(horizontal = if (DeviceUtils.isTv(context)) 56.dp else 12.dp,
+                vertical = if (DeviceUtils.isTv(context)) 32.dp else 24.dp)) {
             Column(Modifier.fillMaxSize().clip(shape).background(Color(0xFF17110D).copy(alpha = 0.86f))
                 .border(1.dp, rim, shape).padding(24.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -685,7 +709,7 @@ private fun AppLibraryDialog(apps: List<LauncherApp>, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(14.dp))
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(6),
+                    columns = GridCells.Fixed(if (DeviceUtils.isTv(context)) 6 else 3),
                     contentPadding = PaddingValues(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),

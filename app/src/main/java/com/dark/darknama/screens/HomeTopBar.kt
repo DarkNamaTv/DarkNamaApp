@@ -66,6 +66,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.dark.darknama.utils.CloudSync
+import com.dark.darknama.utils.DeviceUtils
 import com.dark.darknama.utils.GeminiLauncher
 import com.dark.darknama.utils.GoogleAuth
 import com.dark.darknama.utils.GoogleDeviceCode
@@ -106,6 +107,7 @@ object HomeEvents {
 @Composable
 fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     val context = LocalContext.current
+    val isTv = remember(context) { DeviceUtils.isTv(context) }
     var profileTick by remember { mutableIntStateOf(0) }
     val greetingName = remember(profileTick) { ProfileStore.greetingName(context) }
     val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
@@ -143,56 +145,93 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     }
     fun go(route: String) { navController.navigate(route) { launchSingleTop = true } }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val profileLabel = stringResource(R.string.profile_title)
-        ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
-                .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
-                fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // Clock, date, weather and the shortcuts share one row, so they sit on the same centre line.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium, maxLines = 1)
-                    Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
-                }
-                Spacer(Modifier.width(16.dp))
-                WeatherChip()
-                Spacer(Modifier.weight(1f))
-                Box {
-                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val movies = stringResource(R.string.movies)
-                        val series = stringResource(R.string.series)
-                        val live = stringResource(R.string.live_tv)
-                        val search = stringResource(R.string.search)
-                        val favorites = stringResource(R.string.favorites)
-                        val apps = stringResource(R.string.home_all_apps)
-                        val notifications = stringResource(R.string.notifications_title)
-                        val settings = stringResource(R.string.settings)
-                        val gemini = stringResource(R.string.gemini)
-                        MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
-                        MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
-                        MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
-                        MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
-                        MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
-                        Spacer(Modifier.width(6.dp))
-                        MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
-                        MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
-                            track(notifications), badge = updateState.release != null) { showNotifications = true }
-                        MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
-                        MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+    if (isTv) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val profileLabel = stringResource(R.string.profile_title)
+            ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
+                    .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Clock, date, weather and the shortcuts share one row, so they sit on the same centre line.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
                     }
-                    // The focused shortcut's name hangs under the icons without moving them.
-                    Text(focusedLabel ?: "", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
-                        maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 18.dp, x = (-4).dp))
+                    Spacer(Modifier.width(16.dp))
+                    WeatherChip()
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val movies = stringResource(R.string.movies)
+                            val series = stringResource(R.string.series)
+                            val live = stringResource(R.string.live_tv)
+                            val search = stringResource(R.string.search)
+                            val favorites = stringResource(R.string.favorites)
+                            val apps = stringResource(R.string.home_all_apps)
+                            val notifications = stringResource(R.string.notifications_title)
+                            val settings = stringResource(R.string.settings)
+                            val gemini = stringResource(R.string.gemini)
+                            MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
+                            MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
+                            MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
+                            MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
+                            MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
+                            Spacer(Modifier.width(6.dp))
+                            MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
+                            MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                                track(notifications), badge = updateState.release != null) { showNotifications = true }
+                            MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+                            MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                        }
+                        // The focused shortcut's name hangs under the icons without moving them.
+                        Text(focusedLabel ?: "", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                            maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 18.dp, x = (-4).dp))
+                    }
                 }
+            }
+        }
+
+    } else {
+        // Phone: the same header, reflowed to fit. The bottom bar carries Movies, Series, Live TV,
+        // Search and Favorites, so only the shortcuts it lacks sit at the top right.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val profileLabel = stringResource(R.string.profile_title)
+                ProfileButton(greetingName, picture, profileLabel, track(profileLabel)) { showProfile = true }
+                Spacer(Modifier.width(12.dp))
+                Text((greeting + if (greetingName.isNotBlank()) ", $greetingName" else "")
+                    .uppercase(Locale.getDefault()), color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                val gemini = stringResource(R.string.gemini)
+                val notifications = stringResource(R.string.notifications_title)
+                val settings = stringResource(R.string.settings)
+                MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                    track(notifications), badge = updateState.release != null) { showNotifications = true }
+                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(time, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light, maxLines = 1)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(10.dp))
+                WeatherChip(compact = true)
             }
         }
     }
@@ -264,7 +303,7 @@ private fun ProfileButton(name: String, picture: String, label: String, onFocus:
 }
 
 @Composable
-private fun WeatherChip() {
+private fun WeatherChip(compact: Boolean = false) {
     val context = LocalContext.current
     val weather by produceState<WeatherInfo?>(WeatherRepository.cached(context), WeatherRepository.changes) {
         while (true) {
@@ -276,16 +315,19 @@ private fun WeatherChip() {
     val info = weather ?: return
     Row(
         modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.10f))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(info.emoji, fontSize = 24.sp)
-        Spacer(Modifier.width(8.dp))
+        Text(info.emoji, fontSize = if (compact) 18.sp else 24.sp)
+        Spacer(Modifier.width(if (compact) 5.dp else 8.dp))
         Column {
-            Text("${info.temperature}°", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            info.city?.let {
-                Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.width(72.dp))
+            Text("${info.temperature}°", color = Color.White, fontSize = if (compact) 16.sp else 20.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (!compact) {
+                info.city?.let {
+                    Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.width(72.dp))
+                }
             }
         }
     }
