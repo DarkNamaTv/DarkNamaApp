@@ -1,0 +1,873 @@
+diff --git a/app/src/main/java/com/dark/darknama/MainActivity.kt b/app/src/main/java/com/dark/darknama/MainActivity.kt
+index 7004f27..054266f 100644
+--- a/app/src/main/java/com/dark/darknama/MainActivity.kt
++++ b/app/src/main/java/com/dark/darknama/MainActivity.kt
+@@ -171,12 +171,15 @@ fun MainApp() {
+     LaunchedEffect(com.dark.darknama.utils.CloudSync.restored) {
+         if (com.dark.darknama.utils.CloudSync.restored > 0) themeSettings = themeManager.loadThemeSettings()
+     }
+-    // Online wallpapers change about once a day.
+-    LaunchedEffect(themeSettings.wallpaperSource) {
+-        val source = themeSettings.wallpaperSource
+-        if (com.dark.darknama.utils.OnlineWallpaper.isDue(context, source) &&
+-            com.dark.darknama.utils.OnlineWallpaper.fetch(context, source)) {
+-            themeSettings = themeSettings.copy(wallpaperVersion = System.currentTimeMillis())
++    // Online wallpapers follow the timer chosen in Settings (checked every minute while open).
++    LaunchedEffect(themeSettings.wallpaperSource, com.dark.darknama.utils.OnlineWallpaper.changes) {
++        while (true) {
++            val source = themeSettings.wallpaperSource
++            if (com.dark.darknama.utils.OnlineWallpaper.isDue(context, source) &&
++                com.dark.darknama.utils.OnlineWallpaper.fetch(context, source)) {
++                themeSettings = themeSettings.copy(wallpaperVersion = System.currentTimeMillis())
++            }
++            kotlinx.coroutines.delay(60_000L)
+         }
+     }
+     
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+index 6b899c5..db83d37 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeBanner.kt
+@@ -124,10 +124,12 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+                 if (liquid) LaunchedEffect(pagerState.currentPage, slides) {
+                     adaptive?.bannerUrl = slides.getOrNull(pagerState.currentPage)?.poster
+                 }
+-                LaunchedEffect(pagerState, slides.size, paused) {
+-                    if (slides.size > 1 && !paused) {
++                // Seconds per slide is a Settings choice; 0 switches auto-advance off.
++                val intervalMs = remember(HomeSettings.changes) { HomeSettings.bannerIntervalMs(context) }
++                LaunchedEffect(pagerState, slides.size, paused, intervalMs) {
++                    if (slides.size > 1 && !paused && intervalMs > 0L) {
+                         while (true) {
+-                            delay(5_000)
++                            delay(intervalMs)
+                             if (!pagerState.isScrollInProgress) {
+                                 pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
+                             }
+@@ -240,6 +242,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
+ /** Decorative TV carousel: it never enters the D-pad focus tree. */
+ @Composable
+ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
++    val context = LocalContext.current
+     val slides = viewModel.heroSlides
+     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+     val adaptive = LocalAdaptiveBackdrop.current
+@@ -261,9 +264,10 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+                 val pager = androidx.compose.runtime.key(slides.size) {
+                     rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
+                 }
+-                LaunchedEffect(pager, slides.size) {
+-                    if (slides.size > 1) while (true) {
+-                        delay(5_000)
++                val intervalMs = remember(HomeSettings.changes) { HomeSettings.bannerIntervalMs(context) }
++                LaunchedEffect(pager, slides.size, intervalMs) {
++                    if (slides.size > 1 && intervalMs > 0L) while (true) {
++                        delay(intervalMs)
+                         if (pager.currentPage == Int.MAX_VALUE - 1) pager.scrollToPage(initialPage)
+                         else pager.animateScrollToPage(pager.currentPage + 1)
+                     }
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeLayoutDialog.kt b/app/src/main/java/com/dark/darknama/screens/HomeLayoutDialog.kt
+new file mode 100644
+index 0000000..bcbc8fc
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/screens/HomeLayoutDialog.kt
+@@ -0,0 +1,103 @@
++package com.dark.darknama.screens
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.KeyboardArrowDown
++import androidx.compose.material.icons.filled.KeyboardArrowUp
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import com.dark.darknama.R
++import com.dark.darknama.utils.HomeSettings
++
++/** Move the Home rows up or down. The top bar and the hero slider stay where they are. */
++@Composable
++fun HomeLayoutDialog(onDismiss: () -> Unit) {
++    val context = LocalContext.current
++    var order by remember { mutableStateOf(HomeSettings.rowOrder(context)) }
++    val shape = RoundedCornerShape(14.dp)
++    val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f),
++        Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.25f)))
++
++    fun move(index: Int, delta: Int) {
++        val target = index + delta
++        if (target !in order.indices) return
++        val list = order.toMutableList()
++        list.add(target, list.removeAt(index))
++        order = list
++        HomeSettings.setRowOrder(context, list)
++    }
++
++    @Composable
++    fun Arrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
++        Box(
++            Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
++                .background(Color.White.copy(alpha = if (enabled) 0.14f else 0.05f))
++                .clickable(enabled = enabled, onClick = onClick),
++            contentAlignment = Alignment.Center
++        ) {
++            Icon(if (up) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
++                contentDescription = null, tint = Color.White.copy(alpha = if (enabled) 1f else 0.3f))
++        }
++    }
++
++    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
++        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
++            Column(
++                Modifier.width(520.dp).clip(shape).background(Color(0xFF17110D).copy(alpha = 0.95f))
++                    .border(1.dp, rim, shape).padding(24.dp),
++                verticalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                Text(stringResource(R.string.layout_title), color = Color.White, fontSize = 24.sp,
++                    fontWeight = FontWeight.SemiBold)
++                Text(stringResource(R.string.layout_hint), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
++                order.forEachIndexed { index, row ->
++                    Row(
++                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
++                            .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 8.dp),
++                        verticalAlignment = Alignment.CenterVertically,
++                        horizontalArrangement = Arrangement.spacedBy(8.dp)
++                    ) {
++                        Text(stringResource(when (row) {
++                            HomeSettings.ROW_CONTINUE -> R.string.home_continue_watching
++                            HomeSettings.ROW_NEW -> R.string.home_new_releases
++                            HomeSettings.ROW_YOUTUBE -> R.string.layout_row_youtube
++                            else -> R.string.home_apps
++                        }), color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
++                        Arrow(up = true, enabled = index > 0) { move(index, -1) }
++                        Arrow(up = false, enabled = index < order.lastIndex) { move(index, 1) }
++                    }
++                }
++                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+index a6fb0e4..263a560 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeScreen.kt
+@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.LazyListScope
+ import androidx.compose.foundation.lazy.LazyRow
+ import androidx.compose.foundation.lazy.grid.GridCells
+ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+@@ -58,6 +59,11 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.focus.FocusRequester
++import androidx.compose.ui.input.key.Key
++import androidx.compose.ui.input.key.KeyEventType
++import androidx.compose.ui.input.key.key
++import androidx.compose.ui.input.key.onPreviewKeyEvent
++import androidx.compose.ui.input.key.type
+ import androidx.compose.ui.focus.focusRequester
+ import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
+@@ -89,6 +95,7 @@ import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
+ import com.dark.darknama.navigation.AppScreens
+ import com.dark.darknama.navigation.tvFocusItem
+ import com.dark.darknama.ui.home.HomeBannerViewModel
++import com.dark.darknama.utils.HomeSettings
+ import com.dark.darknama.utils.InstalledApps
+ import com.dark.darknama.utils.LauncherApp
+ import com.dark.darknama.utils.StorageUtils
+@@ -116,6 +123,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+     val resumes = rememberResumeCount()
+     val apps = rememberLauncherApps(resumes)
+     val slides = bannerViewModel.slides
++    val rowOrder = remember(HomeSettings.changes) { HomeSettings.rowOrder(context) }
+     // YouTube rows (official API via your Google account; videos play in SmartTube).
+     val signedInYouTube = remember(resumes, CloudSync.restored) { GoogleAuth.hasYouTube(context) }
+     val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
+@@ -146,8 +154,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+         ) {
+             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
+             item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
+-            if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
+-            if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
++            // SmartTube / YouTube rows, as one movable group.
++            val youtubeBlock: LazyListScope.() -> Unit = {
+             if (smartTubeRows.isNotEmpty()) {
+                 items(smartTubeRows, key = { "home-st-${it.channelId}" }) { row ->
+                     val first = row.channelId == smartTubeRows.first().channelId
+@@ -186,7 +194,17 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
+                     item(key = "home-yt-connect") { ConnectYouTubeRow() }
+                 }
+             }
+-            item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
++            }
++            for (row in rowOrder) {
++                when (row) {
++                    HomeSettings.ROW_CONTINUE ->
++                        if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
++                    HomeSettings.ROW_NEW ->
++                        if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
++                    HomeSettings.ROW_YOUTUBE -> youtubeBlock()
++                    HomeSettings.ROW_APPS -> item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
++                }
++            }
+         }
+         if (showLibrary) AppLibraryDialog(apps) { showLibrary = false }
+     }
+@@ -480,12 +498,31 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
+ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
+     val context = LocalContext.current
+     var focusedLabel by remember { mutableStateOf<String?>(null) }
++    // Reorder mode: OK picks an app up, left/right moves it, OK puts it down.
++    var editing by remember { mutableStateOf(false) }
++    var grabbed by remember { mutableStateOf<String?>(null) }
++    var order by remember(apps) { mutableStateOf(apps) }
+     val panel = RoundedCornerShape(10.dp)
++
++    fun move(pkg: String, delta: Int) {
++        val list = order.toMutableList()
++        val from = list.indexOfFirst { it.packageName == pkg }
++        val to = (from + delta).coerceIn(0, list.lastIndex)
++        if (from < 0 || from == to) return
++        list.add(to, list.removeAt(from))
++        order = list
++        InstalledApps.saveOrder(context, list.map { it.packageName })
++    }
++
+     Column {
+         // Like Matcher's dock: the focused app's name is shown large above the row.
+         Text(focusedLabel ?: stringResource(R.string.home_apps), color = Color.White,
+             fontSize = 28.sp, fontWeight = FontWeight.Light, maxLines = 1,
+             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
++        if (editing) {
++            Text(stringResource(R.string.tray_reorder_hint), color = Color(0xFFFFB46B), fontSize = 13.sp,
++                modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
++        }
+         Spacer(Modifier.height(8.dp))
+         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(panel)
+             .background(Color.White.copy(alpha = 0.06f))
+@@ -494,21 +531,62 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
+                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 20.dp),
+                 horizontalArrangement = Arrangement.spacedBy(18.dp)
+             ) {
+-                items(apps.take(24), key = { it.packageName }) { app ->
++                items(if (editing) order else order.take(24), key = { it.packageName }) { app ->
+                     AppTile(app, "home-app-${app.packageName}",
++                        grabbed = grabbed == app.packageName,
++                        onMove = { delta -> move(app.packageName, delta) },
+                         onFocus = { gained ->
+                             if (gained) focusedLabel = app.label
+                             else if (focusedLabel == app.label) focusedLabel = null
+-                        }) { InstalledApps.launch(context, app) }
++                        }) {
++                        if (editing) grabbed = if (grabbed == app.packageName) null else app.packageName
++                        else InstalledApps.launch(context, app)
++                    }
+                 }
+                 item(key = "all-apps") { AllAppsTile(onAll) }
++                item(key = "reorder-apps") {
++                    ReorderTile(editing) {
++                        editing = !editing
++                        grabbed = null
++                    }
++                }
+             }
+         }
+     }
+ }
+ 
++/** Last tile of the tray: switches reorder mode on and off. */
++@Composable
++private fun ReorderTile(editing: Boolean, onClick: () -> Unit) {
++    val interaction = remember { MutableInteractionSource() }
++    val focused by interaction.collectIsFocusedAsState()
++    val shape = RoundedCornerShape(6.dp)
++    Column(
++        modifier = Modifier.tvFocusItem("home-reorder-apps").size(width = 188.dp, height = 106.dp)
++            .goldFocus(focused, shape, scaleOnFocus = true)
++            .clip(shape)
++            .background(if (editing) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f))
++            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
++            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
++        horizontalAlignment = Alignment.CenterHorizontally,
++        verticalArrangement = Arrangement.Center
++    ) {
++        Text(if (editing) "✓" else "⇄", color = Color.White, fontSize = 30.sp)
++        Spacer(Modifier.height(6.dp))
++        Text(stringResource(if (editing) R.string.tray_reorder_done else R.string.tray_reorder),
++            color = Color.White, fontSize = 14.sp)
++    }
++}
++
+ @Composable
+-private fun AppTile(app: LauncherApp, focusKey: String, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
++private fun AppTile(
++    app: LauncherApp,
++    focusKey: String,
++    grabbed: Boolean = false,
++    onMove: (Int) -> Unit = {},
++    onFocus: (Boolean) -> Unit,
++    onClick: () -> Unit
++) {
+     val interaction = remember { MutableInteractionSource() }
+     val focused by interaction.collectIsFocusedAsState()
+     LaunchedEffect(focused) { onFocus(focused) }
+@@ -531,7 +609,17 @@ private fun AppTile(app: LauncherApp, focusKey: String, onFocus: (Boolean) -> Un
+             .goldFocus(focused, shape, scaleOnFocus = true)
+             .clip(shape)
+             .background(if (hasBanner) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f))
+-            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
++            .border(if (grabbed) 3.dp else 1.dp,
++                if (grabbed) Color(0xFFFFB46B) else Color.White.copy(alpha = 0.28f), shape)
++            .onPreviewKeyEvent { event ->
++                if (grabbed && event.type == KeyEventType.KeyDown) {
++                    when (event.key) {
++                        Key.DirectionLeft -> { onMove(-1); true }
++                        Key.DirectionRight -> { onMove(1); true }
++                        else -> false
++                    }
++                } else false
++            }
+             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+         contentAlignment = Alignment.Center
+     ) {
+diff --git a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+index 789629b..514d695 100644
+--- a/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
++++ b/app/src/main/java/com/dark/darknama/screens/HomeTopBar.kt
+@@ -94,6 +94,8 @@ import java.util.Locale
+ object HomeEvents {
+     var profileRequests by mutableIntStateOf(0)
+         private set
++    /** How many requests the top bar has already acted on (so re-entering Home doesn't replay one). */
++    var handledProfileRequests = 0
+     fun requestProfile() { profileRequests++ }
+ }
+ 
+@@ -109,7 +111,12 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
+     val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
+     var showProfile by remember { mutableStateOf(false) }
+     var showNotifications by remember { mutableStateOf(false) }
+-    LaunchedEffect(HomeEvents.profileRequests) { if (HomeEvents.profileRequests > 0) showProfile = true }
++    LaunchedEffect(HomeEvents.profileRequests) {
++        if (HomeEvents.profileRequests > HomeEvents.handledProfileRequests) {
++            HomeEvents.handledProfileRequests = HomeEvents.profileRequests
++            showProfile = true
++        }
++    }
+     var focusedLabel by remember { mutableStateOf<String?>(null) }
+     val updates: UpdateViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+     val updateState by updates.state.collectAsState()
+@@ -373,18 +380,8 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+                     Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                 }
+             }
+-            Text(stringResource(if (GoogleAuth.hasDrive(context)) R.string.profile_sync_on else R.string.profile_sync_resign),
+-                color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+             message?.let { Text(it, color = Color(0xFFB9F6CA), fontSize = 13.sp) }
+             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+-                if (GoogleAuth.hasDrive(context)) {
+-                    Button(onClick = {
+-                        scope.launch {
+-                            val ok = withContext(Dispatchers.IO) { CloudSync.push(context) }
+-                            message = context.getString(if (ok) R.string.profile_sync_done else R.string.profile_google_failed)
+-                        }
+-                    }) { Text(stringResource(R.string.profile_sync_now)) }
+-                }
+                 Button(onClick = {
+                     ProfileStore.signOutGoogle(context)
+                     onChanged()
+diff --git a/app/src/main/java/com/dark/darknama/screens/NumberChoiceDialog.kt b/app/src/main/java/com/dark/darknama/screens/NumberChoiceDialog.kt
+new file mode 100644
+index 0000000..0b80ace
+--- /dev/null
++++ b/app/src/main/java/com/dark/darknama/screens/NumberChoiceDialog.kt
+@@ -0,0 +1,115 @@
++package com.dark.darknama.screens
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.Button
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.OutlinedTextFieldDefaults
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.input.KeyboardType
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import com.dark.darknama.R
++
++/**
++ * Pick a number from presets or type your own. Used for the slider speed (seconds) and the
++ * wallpaper timer (minutes). A preset value of 0 usually means "off / manual".
++ */
++@Composable
++fun NumberChoiceDialog(
++    title: String,
++    presets: List<Pair<String, Int>>,
++    current: Int,
++    customHint: String,
++    customMin: Int,
++    customMax: Int,
++    onSelect: (Int) -> Unit,
++    onDismiss: () -> Unit
++) {
++    var selected by remember { mutableStateOf(current) }
++    var custom by remember { mutableStateOf(if (presets.none { it.second == current }) current.toString() else "") }
++    val shape = RoundedCornerShape(14.dp)
++    val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f),
++        Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.25f)))
++
++    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
++        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
++            Column(
++                Modifier.width(560.dp).clip(shape).background(Color(0xFF17110D).copy(alpha = 0.95f))
++                    .border(1.dp, rim, shape).padding(24.dp).verticalScroll(rememberScrollState()),
++                verticalArrangement = Arrangement.spacedBy(8.dp)
++            ) {
++                Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
++                presets.forEach { (label, value) ->
++                    val isSelected = selected == value
++                    Text(
++                        (if (isSelected) "●  " else "○  ") + label,
++                        color = Color.White, fontSize = 16.sp,
++                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
++                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
++                            .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
++                                else Color.White.copy(alpha = 0.08f))
++                            .clickable { selected = value; onSelect(value) }
++                            .padding(horizontal = 14.dp, vertical = 11.dp)
++                    )
++                }
++                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                    OutlinedTextField(
++                        value = custom, onValueChange = { custom = it.filter(Char::isDigit).take(5) },
++                        singleLine = true,
++                        label = { Text(customHint) },
++                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
++                        colors = OutlinedTextFieldDefaults.colors(
++                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
++                            focusedBorderColor = MaterialTheme.colorScheme.primary,
++                            unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
++                            focusedLabelColor = Color.White, unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
++                            cursorColor = Color.White),
++                        modifier = Modifier.weight(1f)
++                    )
++                    Button(
++                        enabled = custom.toIntOrNull() != null,
++                        onClick = {
++                            val typed = custom.toIntOrNull()
++                            if (typed != null) {
++                                val value = typed.coerceIn(customMin, customMax)
++                                selected = value
++                                onSelect(value)
++                                onDismiss()
++                            }
++                        }
++                    ) { Text(stringResource(R.string.save)) }
++                }
++                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt b/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt
+index 4cf49fc..e6098ce 100644
+--- a/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/SettingsScreen.kt
+@@ -114,6 +114,8 @@ fun SettingsScreen(
+     var showWeatherCity by remember { mutableStateOf(false) }
+     var showBannerSource by remember { mutableStateOf(false) }
+     var showHomeApp by remember { mutableStateOf(false) }
++    var showSliderSpeed by remember { mutableStateOf(false) }
++    var showHomeLayout by remember { mutableStateOf(false) }
+     var showClearWatchedEpisodesDialog by remember { mutableStateOf(false) }
+ 
+     // Reset all settings to defaults
+@@ -290,6 +292,32 @@ fun SettingsScreen(
+             Spacer(modifier = Modifier.height(12.dp))
+         }
+ 
++        // ---------- Slider speed ----------
++        item(key = "settings-slider-speed") {
++            val seconds = HomeSettings.bannerIntervalSeconds(context)
++            SettingsNavigationCard(
++                icon = Icons.Default.Cloud,
++                title = stringResource(R.string.settings_slider_speed_title),
++                summary = if (seconds <= 0) stringResource(R.string.speed_off)
++                    else stringResource(R.string.speed_seconds, seconds),
++                onClick = { showSliderSpeed = true },
++                modifier = Modifier.tvFocusItem("settings-slider-speed")
++            )
++            Spacer(modifier = Modifier.height(12.dp))
++        }
++
++        // ---------- Home layout ----------
++        item(key = "settings-home-layout") {
++            SettingsNavigationCard(
++                icon = Icons.Default.Home,
++                title = stringResource(R.string.layout_title),
++                summary = stringResource(R.string.layout_summary),
++                onClick = { showHomeLayout = true },
++                modifier = Modifier.tvFocusItem("settings-home-layout")
++            )
++            Spacer(modifier = Modifier.height(12.dp))
++        }
++
+         // ---------- Weather card location ----------
+         item(key = "settings-weather") {
+             SettingsNavigationCard(
+@@ -421,6 +449,25 @@ fun SettingsScreen(
+     if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
+     if (showBannerSource) BannerSourceDialog(onDismiss = { showBannerSource = false })
+     if (showHomeApp) HomeAppDialog(onDismiss = { showHomeApp = false })
++    if (showHomeLayout) HomeLayoutDialog(onDismiss = { showHomeLayout = false })
++    if (showSliderSpeed) {
++        NumberChoiceDialog(
++            title = stringResource(R.string.settings_slider_speed_title),
++            presets = listOf(
++                stringResource(R.string.speed_off) to 0,
++                stringResource(R.string.speed_seconds, 3) to 3,
++                stringResource(R.string.speed_seconds, 5) to 5,
++                stringResource(R.string.speed_seconds, 8) to 8,
++                stringResource(R.string.speed_seconds, 12) to 12,
++                stringResource(R.string.speed_seconds, 20) to 20
++            ),
++            current = HomeSettings.bannerIntervalSeconds(context),
++            customHint = stringResource(R.string.speed_custom_hint),
++            customMin = 1, customMax = 120,
++            onSelect = { HomeSettings.setBannerIntervalSeconds(context, it) },
++            onDismiss = { showSliderSpeed = false }
++        )
++    }
+ 
+     if (showResetDialog) {
+         AlertDialog(
+diff --git a/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt b/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt
+index f789ef1..3fb2b17 100644
+--- a/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt
++++ b/app/src/main/java/com/dark/darknama/screens/settings/ThemeSettingsScreen.kt
+@@ -44,6 +44,7 @@ import com.dark.darknama.ui.theme.ThemeSettings
+ import com.dark.darknama.ui.theme.VisualStyle
+ import com.dark.darknama.ui.theme.WallpaperSource
+ import com.dark.darknama.ui.theme.WallpaperStore
++import com.dark.darknama.screens.NumberChoiceDialog
+ import com.dark.darknama.utils.OnlineWallpaper
+ import com.dark.darknama.utils.PosterCutout
+ import kotlinx.coroutines.Dispatchers
+@@ -78,6 +79,18 @@ fun ThemeSettingsScreen(
+     }
+ 
+     val scope = rememberCoroutineScope()
++    var showWallpaperTimer by remember { mutableStateOf(false) }
++    if (showWallpaperTimer) {
++        NumberChoiceDialog(
++            title = stringResource(R.string.wallpaper_timer_title),
++            presets = listOf(0, 5, 15, 30, 60, 180, 360, 720, 1440).map { wallpaperIntervalLabel(it) to it },
++            current = OnlineWallpaper.intervalMinutes(context),
++            customHint = stringResource(R.string.wallpaper_timer_custom_hint),
++            customMin = 1, customMax = 10_080,
++            onSelect = { OnlineWallpaper.setIntervalMinutes(context, it) },
++            onDismiss = { showWallpaperTimer = false }
++        )
++    }
+     val wallpaperPicker = rememberLauncherForActivityResult(
+         ActivityResultContracts.PickVisualMedia()
+     ) { uri ->
+@@ -196,6 +209,15 @@ fun ThemeSettingsScreen(
+                     }
+                 }
+                 if (themeSettings.wallpaperSource.isOnline) {
++                    item(key = "theme-wallpaper-timer") {
++                        val minutes = OnlineWallpaper.intervalMinutes(context)
++                        SettingsOptionRow(
++                            label = stringResource(R.string.wallpaper_timer_title),
++                            description = wallpaperIntervalLabel(minutes),
++                            isSelected = false,
++                            onSelect = { showWallpaperTimer = true }
++                        )
++                    }
+                     item(key = "theme-wallpaper-refresh") {
+                         SettingsOptionRow(
+                             label = stringResource(R.string.wallpaper_online_refresh),
+@@ -318,3 +340,12 @@ fun ThemeSettingsScreen(
+         }
+     }
+ }
++
++/** "Every 30 minutes", "Every 3 hours", "Daily"... for the wallpaper timer. */
++@Composable
++private fun wallpaperIntervalLabel(minutes: Int): String = when {
++    minutes <= 0 -> stringResource(R.string.wallpaper_timer_manual)
++    minutes == 1440 -> stringResource(R.string.wallpaper_timer_daily)
++    minutes % 60 == 0 -> stringResource(R.string.wallpaper_timer_hours, minutes / 60)
++    else -> stringResource(R.string.wallpaper_timer_minutes, minutes)
++}
+diff --git a/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt b/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt
+index 815cd86..3067733 100644
+--- a/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt
++++ b/app/src/main/java/com/dark/darknama/utils/HomeSettings.kt
+@@ -28,5 +28,38 @@ object HomeSettings {
+         CloudSync.schedulePush(context)
+     }
+ 
++    // ----- hero slider speed -----
++    /** Seconds each hero slide stays up; 0 turns auto-advance off. */
++    fun bannerIntervalSeconds(context: Context): Int =
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("banner_interval_s", 5)
++
++    fun bannerIntervalMs(context: Context): Long = bannerIntervalSeconds(context) * 1000L
++
++    fun setBannerIntervalSeconds(context: Context, seconds: Int) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++            .putInt("banner_interval_s", seconds.coerceIn(0, 600)).apply()
++        changes++
++    }
++
++    // ----- order of the Home rows -----
++    const val ROW_CONTINUE = "continue"
++    const val ROW_NEW = "new"
++    const val ROW_YOUTUBE = "youtube"
++    const val ROW_APPS = "apps"
++    private val DEFAULT_ROWS = listOf(ROW_CONTINUE, ROW_NEW, ROW_YOUTUBE, ROW_APPS)
++
++    fun rowOrder(context: Context): List<String> {
++        val saved = (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++            .getString("row_order", null) ?: "").split(",").filter { it in DEFAULT_ROWS }.distinct()
++        // A row added in a later version simply joins the end.
++        return saved + DEFAULT_ROWS.filter { it !in saved }
++    }
++
++    fun setRowOrder(context: Context, order: List<String>) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++            .putString("row_order", order.joinToString(",")).apply()
++        changes++
++    }
++
+     internal fun notifyChanged() { changes++ }
+ }
+diff --git a/app/src/main/java/com/dark/darknama/utils/InstalledApps.kt b/app/src/main/java/com/dark/darknama/utils/InstalledApps.kt
+index 9f41c0e..cb5a8db 100644
+--- a/app/src/main/java/com/dark/darknama/utils/InstalledApps.kt
++++ b/app/src/main/java/com/dark/darknama/utils/InstalledApps.kt
+@@ -53,11 +53,24 @@ object InstalledApps {
+     fun launchCount(context: Context, packageName: String): Int =
+         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("launches_$packageName", 0)
+ 
+-    /** Most-used apps float to the front of the tray. */
+-    fun ordered(context: Context, apps: List<LauncherApp>): List<LauncherApp> =
+-        apps.sortedWith(
+-            compareByDescending<LauncherApp> { launchCount(context, it.packageName) }
++    private fun savedOrder(context: Context): List<String> =
++        (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("tray_order", "") ?: "")
++            .split(",").filter { it.isNotBlank() }
++
++    /** Remember the tray order you arranged (package names, first to last). */
++    fun saveOrder(context: Context, packages: List<String>) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++            .putString("tray_order", packages.joinToString(",")).apply()
++    }
++
++    /** Your own order first; apps you never placed follow, most-used first. */
++    fun ordered(context: Context, apps: List<LauncherApp>): List<LauncherApp> {
++        val position = savedOrder(context).withIndex().associate { it.value to it.index }
++        return apps.sortedWith(
++            compareBy<LauncherApp> { position[it.packageName] ?: Int.MAX_VALUE }
++                .thenByDescending { launchCount(context, it.packageName) }
+                 .thenBy { it.label.lowercase() })
++    }
+ 
+     fun launch(context: Context, app: LauncherApp) {
+         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+diff --git a/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt b/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt
+index a1003d6..535b728 100644
+--- a/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt
++++ b/app/src/main/java/com/dark/darknama/utils/OnlineWallpaper.kt
+@@ -2,6 +2,9 @@ package com.dark.darknama.utils
+ 
+ import android.content.Context
+ import android.net.Uri
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.setValue
+ import com.dark.darknama.ui.theme.WallpaperSource
+ import com.dark.darknama.ui.theme.WallpaperStore
+ import kotlinx.coroutines.Dispatchers
+@@ -21,22 +24,45 @@ import java.util.concurrent.TimeUnit
+  */
+ object OnlineWallpaper {
+     private const val PREFS = "launcher_wallpaper"
+-    private const val DAY_MS = 24L * 60 * 60 * 1000
++    private const val RETRY_AFTER_FAILURE_MS = 10L * 60 * 1000
+     private const val MAX_BYTES = 20L * 1024 * 1024
+ 
+     private val client = OkHttpClient.Builder()
+         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+         .callTimeout(60, TimeUnit.SECONDS).build()
+ 
++    /** Bumped when the timer changes so the running schedule restarts. */
++    var changes by mutableIntStateOf(0)
++        private set
++
++    /** Minutes between automatic wallpaper changes; 0 = only when you ask for a new one. */
++    fun intervalMinutes(context: Context): Int =
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("interval_min", 1440)
++
++    fun setIntervalMinutes(context: Context, minutes: Int) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++            .putInt("interval_min", minutes.coerceIn(0, 10_080)).apply()
++        changes++
++    }
++
+     fun isDue(context: Context, source: WallpaperSource): Boolean {
+         if (!source.isOnline) return false
+-        val last = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_fetch", 0L)
+-        return System.currentTimeMillis() - last > DAY_MS
++        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        val minutes = intervalMinutes(context)
++        val now = System.currentTimeMillis()
++        val last = prefs.getLong("last_fetch", 0L)
++        // The very first download always happens, even when the timer is "manual only".
++        if (last == 0L) return now - prefs.getLong("last_attempt", 0L) > RETRY_AFTER_FAILURE_MS
++        if (minutes <= 0) return false
++        return now - last > minutes * 60_000L && now - prefs.getLong("last_attempt", 0L) > RETRY_AFTER_FAILURE_MS
+     }
+ 
+     /** Downloads and stores a wallpaper. Returns true when the stored wallpaper changed. */
+     suspend fun fetch(context: Context, source: WallpaperSource): Boolean = withContext(Dispatchers.IO) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++            .putLong("last_attempt", System.currentTimeMillis()).apply()
+         try {
++            if (source == WallpaperSource.BING) bingDaily = intervalMinutes(context) >= 1440
+             val url = imageUrl(source) ?: return@withContext false
+             val file = File(context.cacheDir, "wallpaper_download.bin")
+             val request = Request.Builder().url(url).header("User-Agent", "Liquid-Launcher").build()
+@@ -60,10 +86,16 @@ object OnlineWallpaper {
+         }
+     }
+ 
++    /** With a daily timer Bing shows today's photo; faster timers rotate through its recent ones. */
++    @Volatile private var bingDaily = true
++
+     private fun imageUrl(source: WallpaperSource): String? = when (source) {
+         WallpaperSource.BING -> {
+-            val json = get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=en-US")
+-            val base = json?.let { JSONObject(it).getJSONArray("images").getJSONObject(0).getString("urlbase") }
++            val json = get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US")
++            val base = json?.let {
++                val images = JSONObject(it).getJSONArray("images")
++                images.getJSONObject(if (bingDaily) 0 else (0 until images.length()).random()).getString("urlbase")
++            }
+             base?.let { "https://www.bing.com${it}_1920x1080.jpg" }
+         }
+         WallpaperSource.WALLHAVEN -> {
+diff --git a/app/src/main/res/values-fa/strings.xml b/app/src/main/res/values-fa/strings.xml
+index 6ddbfa0..ad453d9 100644
+--- a/app/src/main/res/values-fa/strings.xml
++++ b/app/src/main/res/values-fa/strings.xml
+@@ -431,4 +431,21 @@
+     <string name="home_app_note">Google TV معمولاً گزینه اول را نادیده می‌گیرد؛ از گزینه دوم استفاده کنید: فشار کوتاه Home برنامه DarkNama را باز می‌کند و نگه‌داشتن آن تنظیمات تلویزیون را. برای برگشت، از همان‌جا خاموشش کنید.</string>
+     <string name="home_button_service_name">DarkNama Home button</string>
+     <string name="home_button_service_description">با فشردن Home روی کنترل، DarkNama باز می‌شود. فقط دکمه Home را بررسی می‌کند و صفحه را نمی‌خواند.</string>
++    <string name="tray_reorder">چیدمان برنامه‌ها</string>
++    <string name="tray_reorder_done">انجام شد</string>
++    <string name="tray_reorder_hint">روی یک برنامه OK بزنید تا برداشته شود، با چپ و راست جابه‌جایش کنید و دوباره OK بزنید.</string>
++    <string name="layout_title">چیدمان صفحه اصلی</string>
++    <string name="layout_hint">ردیف‌ها را بالا یا پایین ببرید. نوار بالا و اسلایدر ثابت می‌مانند.</string>
++    <string name="layout_summary">ترتیب ردیف‌های صفحه اصلی را تغییر دهید</string>
++    <string name="layout_row_youtube">اسمارت‌تیوب و یوتیوب</string>
++    <string name="settings_slider_speed_title">سرعت اسلایدر</string>
++    <string name="speed_off">خاموش (بدون تغییر خودکار)</string>
++    <string name="speed_seconds">%d ثانیه برای هر اسلاید</string>
++    <string name="speed_custom_hint">ثانیه دلخواه (۱ تا ۱۲۰)</string>
++    <string name="wallpaper_timer_title">تغییر تصویر پس‌زمینه هر</string>
++    <string name="wallpaper_timer_manual">فقط وقتی خودم بخواهم</string>
++    <string name="wallpaper_timer_daily">هر روز</string>
++    <string name="wallpaper_timer_hours">هر %d ساعت</string>
++    <string name="wallpaper_timer_minutes">هر %d دقیقه</string>
++    <string name="wallpaper_timer_custom_hint">دقیقه دلخواه (۱ تا ۱۰۰۸۰)</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 2897f02..597165b 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -431,4 +431,21 @@
+     <string name="home_app_note">Google TV usually ignores the first option, so use the second: a short press of Home opens DarkNama, holding Home opens TV settings. Turn it off in the same place to go back.</string>
+     <string name="home_button_service_name">DarkNama Home button</string>
+     <string name="home_button_service_description">Opens DarkNama when you press Home on the remote. It only watches the Home button and cannot read the screen.</string>
++    <string name="tray_reorder">Reorder apps</string>
++    <string name="tray_reorder_done">Done</string>
++    <string name="tray_reorder_hint">Press OK on an app to pick it up, move it with left and right, press OK to put it down.</string>
++    <string name="layout_title">Home layout</string>
++    <string name="layout_hint">Move rows up or down. The top bar and the slider stay on top.</string>
++    <string name="layout_summary">Change the order of the rows on Home</string>
++    <string name="layout_row_youtube">SmartTube and YouTube</string>
++    <string name="settings_slider_speed_title">Slider speed</string>
++    <string name="speed_off">Off (no auto-advance)</string>
++    <string name="speed_seconds">%d seconds per slide</string>
++    <string name="speed_custom_hint">Custom seconds (1–120)</string>
++    <string name="wallpaper_timer_title">Change wallpaper every</string>
++    <string name="wallpaper_timer_manual">Only when I ask for a new one</string>
++    <string name="wallpaper_timer_daily">Every day</string>
++    <string name="wallpaper_timer_hours">Every %d hours</string>
++    <string name="wallpaper_timer_minutes">Every %d minutes</string>
++    <string name="wallpaper_timer_custom_hint">Custom minutes (1–10080)</string>
+ </resources>
