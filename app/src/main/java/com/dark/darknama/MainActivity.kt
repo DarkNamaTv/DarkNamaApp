@@ -171,12 +171,15 @@ fun MainApp() {
     LaunchedEffect(com.dark.darknama.utils.CloudSync.restored) {
         if (com.dark.darknama.utils.CloudSync.restored > 0) themeSettings = themeManager.loadThemeSettings()
     }
-    // Online wallpapers change about once a day.
-    LaunchedEffect(themeSettings.wallpaperSource) {
-        val source = themeSettings.wallpaperSource
-        if (com.dark.darknama.utils.OnlineWallpaper.isDue(context, source) &&
-            com.dark.darknama.utils.OnlineWallpaper.fetch(context, source)) {
-            themeSettings = themeSettings.copy(wallpaperVersion = System.currentTimeMillis())
+    // Online wallpapers follow the timer chosen in Settings (checked every minute while open).
+    LaunchedEffect(themeSettings.wallpaperSource, com.dark.darknama.utils.OnlineWallpaper.changes) {
+        while (true) {
+            val source = themeSettings.wallpaperSource
+            if (com.dark.darknama.utils.OnlineWallpaper.isDue(context, source) &&
+                com.dark.darknama.utils.OnlineWallpaper.fetch(context, source)) {
+                themeSettings = themeSettings.copy(wallpaperVersion = System.currentTimeMillis())
+            }
+            kotlinx.coroutines.delay(60_000L)
         }
     }
     

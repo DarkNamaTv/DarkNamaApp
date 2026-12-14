@@ -431,4 +431,21 @@
     <string name="home_app_note">Google TV معمولاً گزینه اول را نادیده می‌گیرد؛ از گزینه دوم استفاده کنید: فشار کوتاه Home برنامه DarkNama را باز می‌کند و نگه‌داشتن آن تنظیمات تلویزیون را. برای برگشت، از همان‌جا خاموشش کنید.</string>
     <string name="home_button_service_name">DarkNama Home button</string>
     <string name="home_button_service_description">با فشردن Home روی کنترل، DarkNama باز می‌شود. فقط دکمه Home را بررسی می‌کند و صفحه را نمی‌خواند.</string>
+    <string name="tray_reorder">چیدمان برنامه‌ها</string>
+    <string name="tray_reorder_done">انجام شد</string>
+    <string name="tray_reorder_hint">روی یک برنامه OK بزنید تا برداشته شود، با چپ و راست جابه‌جایش کنید و دوباره OK بزنید.</string>
+    <string name="layout_title">چیدمان صفحه اصلی</string>
+    <string name="layout_hint">ردیف‌ها را بالا یا پایین ببرید. نوار بالا و اسلایدر ثابت می‌مانند.</string>
+    <string name="layout_summary">ترتیب ردیف‌های صفحه اصلی را تغییر دهید</string>
+    <string name="layout_row_youtube">اسمارت‌تیوب و یوتیوب</string>
+    <string name="settings_slider_speed_title">سرعت اسلایدر</string>
+    <string name="speed_off">خاموش (بدون تغییر خودکار)</string>
+    <string name="speed_seconds">%d ثانیه برای هر اسلاید</string>
+    <string name="speed_custom_hint">ثانیه دلخواه (۱ تا ۱۲۰)</string>
+    <string name="wallpaper_timer_title">تغییر تصویر پس‌زمینه هر</string>
+    <string name="wallpaper_timer_manual">فقط وقتی خودم بخواهم</string>
+    <string name="wallpaper_timer_daily">هر روز</string>
+    <string name="wallpaper_timer_hours">هر %d ساعت</string>
+    <string name="wallpaper_timer_minutes">هر %d دقیقه</string>
+    <string name="wallpaper_timer_custom_hint">دقیقه دلخواه (۱ تا ۱۰۰۸۰)</string>
 </resources>

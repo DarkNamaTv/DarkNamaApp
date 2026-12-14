@@ -124,10 +124,12 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
                 if (liquid) LaunchedEffect(pagerState.currentPage, slides) {
                     adaptive?.bannerUrl = slides.getOrNull(pagerState.currentPage)?.poster
                 }
-                LaunchedEffect(pagerState, slides.size, paused) {
-                    if (slides.size > 1 && !paused) {
+                // Seconds per slide is a Settings choice; 0 switches auto-advance off.
+                val intervalMs = remember(HomeSettings.changes) { HomeSettings.bannerIntervalMs(context) }
+                LaunchedEffect(pagerState, slides.size, paused, intervalMs) {
+                    if (slides.size > 1 && !paused && intervalMs > 0L) {
                         while (true) {
-                            delay(5_000)
+                            delay(intervalMs)
                             if (!pagerState.isScrollInProgress) {
                                 pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
                             }
@@ -240,6 +242,7 @@ fun HomeBanner(navController: NavController?, viewModel: HomeBannerViewModel = v
 /** Decorative TV carousel: it never enters the D-pad focus tree. */
 @Composable
 private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
+    val context = LocalContext.current
     val slides = viewModel.heroSlides
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
     val adaptive = LocalAdaptiveBackdrop.current
@@ -261,9 +264,10 @@ private fun TvHomeBanner(viewModel: HomeBannerViewModel) {
                 val pager = androidx.compose.runtime.key(slides.size) {
                     rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
                 }
-                LaunchedEffect(pager, slides.size) {
-                    if (slides.size > 1) while (true) {
-                        delay(5_000)
+                val intervalMs = remember(HomeSettings.changes) { HomeSettings.bannerIntervalMs(context) }
+                LaunchedEffect(pager, slides.size, intervalMs) {
+                    if (slides.size > 1 && intervalMs > 0L) while (true) {
+                        delay(intervalMs)
                         if (pager.currentPage == Int.MAX_VALUE - 1) pager.scrollToPage(initialPage)
                         else pager.animateScrollToPage(pager.currentPage + 1)
                     }

@@ -44,6 +44,7 @@ import com.dark.darknama.ui.theme.ThemeSettings
 import com.dark.darknama.ui.theme.VisualStyle
 import com.dark.darknama.ui.theme.WallpaperSource
 import com.dark.darknama.ui.theme.WallpaperStore
+import com.dark.darknama.screens.NumberChoiceDialog
 import com.dark.darknama.utils.OnlineWallpaper
 import com.dark.darknama.utils.PosterCutout
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,18 @@ fun ThemeSettingsScreen(
     }
 
     val scope = rememberCoroutineScope()
+    var showWallpaperTimer by remember { mutableStateOf(false) }
+    if (showWallpaperTimer) {
+        NumberChoiceDialog(
+            title = stringResource(R.string.wallpaper_timer_title),
+            presets = listOf(0, 5, 15, 30, 60, 180, 360, 720, 1440).map { wallpaperIntervalLabel(it) to it },
+            current = OnlineWallpaper.intervalMinutes(context),
+            customHint = stringResource(R.string.wallpaper_timer_custom_hint),
+            customMin = 1, customMax = 10_080,
+            onSelect = { OnlineWallpaper.setIntervalMinutes(context, it) },
+            onDismiss = { showWallpaperTimer = false }
+        )
+    }
     val wallpaperPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -196,6 +209,15 @@ fun ThemeSettingsScreen(
                     }
                 }
                 if (themeSettings.wallpaperSource.isOnline) {
+                    item(key = "theme-wallpaper-timer") {
+                        val minutes = OnlineWallpaper.intervalMinutes(context)
+                        SettingsOptionRow(
+                            label = stringResource(R.string.wallpaper_timer_title),
+                            description = wallpaperIntervalLabel(minutes),
+                            isSelected = false,
+                            onSelect = { showWallpaperTimer = true }
+                        )
+                    }
                     item(key = "theme-wallpaper-refresh") {
                         SettingsOptionRow(
                             label = stringResource(R.string.wallpaper_online_refresh),
@@ -317,4 +339,13 @@ fun ThemeSettingsScreen(
             }
         }
     }
+}
+
+/** "Every 30 minutes", "Every 3 hours", "Daily"... for the wallpaper timer. */
+@Composable
+private fun wallpaperIntervalLabel(minutes: Int): String = when {
+    minutes <= 0 -> stringResource(R.string.wallpaper_timer_manual)
+    minutes == 1440 -> stringResource(R.string.wallpaper_timer_daily)
+    minutes % 60 == 0 -> stringResource(R.string.wallpaper_timer_hours, minutes / 60)
+    else -> stringResource(R.string.wallpaper_timer_minutes, minutes)
 }

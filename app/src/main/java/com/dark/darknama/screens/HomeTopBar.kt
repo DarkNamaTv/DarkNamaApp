@@ -94,6 +94,8 @@ import java.util.Locale
 object HomeEvents {
     var profileRequests by mutableIntStateOf(0)
         private set
+    /** How many requests the top bar has already acted on (so re-entering Home doesn't replay one). */
+    var handledProfileRequests = 0
     fun requestProfile() { profileRequests++ }
 }
 
@@ -109,7 +111,12 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
     var showProfile by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
-    LaunchedEffect(HomeEvents.profileRequests) { if (HomeEvents.profileRequests > 0) showProfile = true }
+    LaunchedEffect(HomeEvents.profileRequests) {
+        if (HomeEvents.profileRequests > HomeEvents.handledProfileRequests) {
+            HomeEvents.handledProfileRequests = HomeEvents.profileRequests
+            showProfile = true
+        }
+    }
     var focusedLabel by remember { mutableStateOf<String?>(null) }
     val updates: UpdateViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
     val updateState by updates.state.collectAsState()
@@ -373,18 +380,8 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
                 }
             }
-            Text(stringResource(if (GoogleAuth.hasDrive(context)) R.string.profile_sync_on else R.string.profile_sync_resign),
-                color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
             message?.let { Text(it, color = Color(0xFFB9F6CA), fontSize = 13.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (GoogleAuth.hasDrive(context)) {
-                    Button(onClick = {
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { CloudSync.push(context) }
-                            message = context.getString(if (ok) R.string.profile_sync_done else R.string.profile_google_failed)
-                        }
-                    }) { Text(stringResource(R.string.profile_sync_now)) }
-                }
                 Button(onClick = {
                     ProfileStore.signOutGoogle(context)
                     onChanged()

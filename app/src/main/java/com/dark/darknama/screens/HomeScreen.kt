@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -58,6 +59,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,6 +95,7 @@ import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
 import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.ui.home.HomeBannerViewModel
+import com.dark.darknama.utils.HomeSettings
 import com.dark.darknama.utils.InstalledApps
 import com.dark.darknama.utils.LauncherApp
 import com.dark.darknama.utils.StorageUtils
@@ -116,6 +123,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
+    val rowOrder = remember(HomeSettings.changes) { HomeSettings.rowOrder(context) }
     // YouTube rows (official API via your Google account; videos play in SmartTube).
     val signedInYouTube = remember(resumes, CloudSync.restored) { GoogleAuth.hasYouTube(context) }
     val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
@@ -146,8 +154,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
         ) {
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
             item(key = "home-hero") { HomeBanner(navController, bannerViewModel) }
-            if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
-            if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
+            // SmartTube / YouTube rows, as one movable group.
+            val youtubeBlock: LazyListScope.() -> Unit = {
             if (smartTubeRows.isNotEmpty()) {
                 items(smartTubeRows, key = { "home-st-${it.channelId}" }) { row ->
                     val first = row.channelId == smartTubeRows.first().channelId
@@ -186,7 +194,17 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                     item(key = "home-yt-connect") { ConnectYouTubeRow() }
                 }
             }
-            item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
+            }
+            for (row in rowOrder) {
+                when (row) {
+                    HomeSettings.ROW_CONTINUE ->
+                        if (history.isNotEmpty()) item(key = "home-continue") { ContinueWatchingRow(history) }
+                    HomeSettings.ROW_NEW ->
+                        if (slides.isNotEmpty()) item(key = "home-new") { NewReleasesRow(slides, navController) }
+                    HomeSettings.ROW_YOUTUBE -> youtubeBlock()
+                    HomeSettings.ROW_APPS -> item(key = "home-apps") { AppTrayRow(apps) { showLibrary = true } }
+                }
+            }
         }
         if (showLibrary) AppLibraryDialog(apps) { showLibrary = false }
     }
@@ -480,12 +498,31 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
 private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
     val context = LocalContext.current
     var focusedLabel by remember { mutableStateOf<String?>(null) }
+    // Reorder mode: OK picks an app up, left/right moves it, OK puts it down.
+    var editing by remember { mutableStateOf(false) }
+    var grabbed by remember { mutableStateOf<String?>(null) }
+    var order by remember(apps) { mutableStateOf(apps) }
     val panel = RoundedCornerShape(10.dp)
+
+    fun move(pkg: String, delta: Int) {
+        val list = order.toMutableList()
+        val from = list.indexOfFirst { it.packageName == pkg }
+        val to = (from + delta).coerceIn(0, list.lastIndex)
+        if (from < 0 || from == to) return
+        list.add(to, list.removeAt(from))
+        order = list
+        InstalledApps.saveOrder(context, list.map { it.packageName })
+    }
+
     Column {
         // Like Matcher's dock: the focused app's name is shown large above the row.
         Text(focusedLabel ?: stringResource(R.string.home_apps), color = Color.White,
             fontSize = 28.sp, fontWeight = FontWeight.Light, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
+        if (editing) {
+            Text(stringResource(R.string.tray_reorder_hint), color = Color(0xFFFFB46B), fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
+        }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(panel)
             .background(Color.White.copy(alpha = 0.06f))
@@ -494,21 +531,62 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                items(apps.take(24), key = { it.packageName }) { app ->
+                items(if (editing) order else order.take(24), key = { it.packageName }) { app ->
                     AppTile(app, "home-app-${app.packageName}",
+                        grabbed = grabbed == app.packageName,
+                        onMove = { delta -> move(app.packageName, delta) },
                         onFocus = { gained ->
                             if (gained) focusedLabel = app.label
                             else if (focusedLabel == app.label) focusedLabel = null
-                        }) { InstalledApps.launch(context, app) }
+                        }) {
+                        if (editing) grabbed = if (grabbed == app.packageName) null else app.packageName
+                        else InstalledApps.launch(context, app)
+                    }
                 }
                 item(key = "all-apps") { AllAppsTile(onAll) }
+                item(key = "reorder-apps") {
+                    ReorderTile(editing) {
+                        editing = !editing
+                        grabbed = null
+                    }
+                }
             }
         }
     }
 }
 
+/** Last tile of the tray: switches reorder mode on and off. */
 @Composable
-private fun AppTile(app: LauncherApp, focusKey: String, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
+private fun ReorderTile(editing: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(6.dp)
+    Column(
+        modifier = Modifier.tvFocusItem("home-reorder-apps").size(width = 188.dp, height = 106.dp)
+            .goldFocus(focused, shape, scaleOnFocus = true)
+            .clip(shape)
+            .background(if (editing) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(if (editing) "✓" else "⇄", color = Color.White, fontSize = 30.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(if (editing) R.string.tray_reorder_done else R.string.tray_reorder),
+            color = Color.White, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun AppTile(
+    app: LauncherApp,
+    focusKey: String,
+    grabbed: Boolean = false,
+    onMove: (Int) -> Unit = {},
+    onFocus: (Boolean) -> Unit,
+    onClick: () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { onFocus(focused) }
@@ -531,7 +609,17 @@ private fun AppTile(app: LauncherApp, focusKey: String, onFocus: (Boolean) -> Un
             .goldFocus(focused, shape, scaleOnFocus = true)
             .clip(shape)
             .background(if (hasBanner) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .border(if (grabbed) 3.dp else 1.dp,
+                if (grabbed) Color(0xFFFFB46B) else Color.White.copy(alpha = 0.28f), shape)
+            .onPreviewKeyEvent { event ->
+                if (grabbed && event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                        Key.DirectionLeft -> { onMove(-1); true }
+                        Key.DirectionRight -> { onMove(1); true }
+                        else -> false
+                    }
+                } else false
+            }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

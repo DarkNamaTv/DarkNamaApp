@@ -114,6 +114,8 @@ fun SettingsScreen(
     var showWeatherCity by remember { mutableStateOf(false) }
     var showBannerSource by remember { mutableStateOf(false) }
     var showHomeApp by remember { mutableStateOf(false) }
+    var showSliderSpeed by remember { mutableStateOf(false) }
+    var showHomeLayout by remember { mutableStateOf(false) }
     var showClearWatchedEpisodesDialog by remember { mutableStateOf(false) }
 
     // Reset all settings to defaults
@@ -290,6 +292,32 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        // ---------- Slider speed ----------
+        item(key = "settings-slider-speed") {
+            val seconds = HomeSettings.bannerIntervalSeconds(context)
+            SettingsNavigationCard(
+                icon = Icons.Default.Cloud,
+                title = stringResource(R.string.settings_slider_speed_title),
+                summary = if (seconds <= 0) stringResource(R.string.speed_off)
+                    else stringResource(R.string.speed_seconds, seconds),
+                onClick = { showSliderSpeed = true },
+                modifier = Modifier.tvFocusItem("settings-slider-speed")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // ---------- Home layout ----------
+        item(key = "settings-home-layout") {
+            SettingsNavigationCard(
+                icon = Icons.Default.Home,
+                title = stringResource(R.string.layout_title),
+                summary = stringResource(R.string.layout_summary),
+                onClick = { showHomeLayout = true },
+                modifier = Modifier.tvFocusItem("settings-home-layout")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         // ---------- Weather card location ----------
         item(key = "settings-weather") {
             SettingsNavigationCard(
@@ -421,6 +449,25 @@ fun SettingsScreen(
     if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
     if (showBannerSource) BannerSourceDialog(onDismiss = { showBannerSource = false })
     if (showHomeApp) HomeAppDialog(onDismiss = { showHomeApp = false })
+    if (showHomeLayout) HomeLayoutDialog(onDismiss = { showHomeLayout = false })
+    if (showSliderSpeed) {
+        NumberChoiceDialog(
+            title = stringResource(R.string.settings_slider_speed_title),
+            presets = listOf(
+                stringResource(R.string.speed_off) to 0,
+                stringResource(R.string.speed_seconds, 3) to 3,
+                stringResource(R.string.speed_seconds, 5) to 5,
+                stringResource(R.string.speed_seconds, 8) to 8,
+                stringResource(R.string.speed_seconds, 12) to 12,
+                stringResource(R.string.speed_seconds, 20) to 20
+            ),
+            current = HomeSettings.bannerIntervalSeconds(context),
+            customHint = stringResource(R.string.speed_custom_hint),
+            customMin = 1, customMax = 120,
+            onSelect = { HomeSettings.setBannerIntervalSeconds(context, it) },
+            onDismiss = { showSliderSpeed = false }
+        )
+    }
 
     if (showResetDialog) {
         AlertDialog(

@@ -53,11 +53,24 @@ object InstalledApps {
     fun launchCount(context: Context, packageName: String): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("launches_$packageName", 0)
 
-    /** Most-used apps float to the front of the tray. */
-    fun ordered(context: Context, apps: List<LauncherApp>): List<LauncherApp> =
-        apps.sortedWith(
-            compareByDescending<LauncherApp> { launchCount(context, it.packageName) }
+    private fun savedOrder(context: Context): List<String> =
+        (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("tray_order", "") ?: "")
+            .split(",").filter { it.isNotBlank() }
+
+    /** Remember the tray order you arranged (package names, first to last). */
+    fun saveOrder(context: Context, packages: List<String>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("tray_order", packages.joinToString(",")).apply()
+    }
+
+    /** Your own order first; apps you never placed follow, most-used first. */
+    fun ordered(context: Context, apps: List<LauncherApp>): List<LauncherApp> {
+        val position = savedOrder(context).withIndex().associate { it.value to it.index }
+        return apps.sortedWith(
+            compareBy<LauncherApp> { position[it.packageName] ?: Int.MAX_VALUE }
+                .thenByDescending { launchCount(context, it.packageName) }
                 .thenBy { it.label.lowercase() })
+    }
 
     fun launch(context: Context, app: LauncherApp) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
