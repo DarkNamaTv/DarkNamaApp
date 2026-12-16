@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.dark.darknama.ui.theme.GlassCard
+import com.dark.darknama.ui.theme.Liqueed
 import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
+import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.ui.theme.LocalVisualStyle
 import com.dark.darknama.ui.theme.VisualStyle
 import androidx.compose.foundation.border
@@ -152,15 +154,11 @@ private fun LiquidPosterCard(
         if (focused) adaptive?.focusedUrl = image
         onDispose { adaptive?.let { if (it.focusedUrl == image) it.focusedUrl = null } }
     }
-    val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f),
-        Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.26f)))
     Box(
         modifier = (if (focusKey != null) modifier.tvFocusItem(focusKey) else modifier)
             .fillMaxWidth().tvBringIntoViewOnFocus(margin = 4.dp, horizontalMargin = 0.dp)
             .goldFocus(focused, frameShape, scaleOnFocus = true)
-            .clip(frameShape)
-            .background(Color.White.copy(alpha = 0.09f))
-            .border(1.2.dp, rim, frameShape)
+            .liqueedSurface(frameShape, Liqueed.Card)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(4.dp)
     ) {
@@ -172,9 +170,8 @@ private fun LiquidPosterCard(
                 0.50f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f))))
             if (imdb > 0.0) {
                 Row(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                    .clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.38f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .liqueedSurface(RoundedCornerShape(50), Liqueed.Smoke.copy(elevation = 0.dp, sampleBackdrop = false), shadow = false)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Star, contentDescription = null,
                         tint = Color(0xFFFFCA28), modifier = Modifier.size(11.dp))

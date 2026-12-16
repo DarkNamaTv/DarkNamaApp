@@ -31,9 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
+import com.dark.darknama.ui.theme.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dark.darknama.ui.theme.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +68,7 @@ import com.dark.darknama.components.tvFocusBorder
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.data.model.HomeSlide
 import com.dark.darknama.ui.home.HomeBannerViewModel
+import com.dark.darknama.ui.theme.LiqueedCapsule
 import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
 import com.dark.darknama.utils.CloudSync
 import com.dark.darknama.utils.HomeSettings
@@ -356,12 +357,17 @@ private fun TvHomeBanner(
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.Center) {
-                        slides.forEachIndexed { index, _ ->
-                            val selected = index == pager.currentPage % slides.size
-                            Box(Modifier.padding(horizontal = 3.dp).size(if (selected) 9.dp else 6.dp)
-                                .clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant))
+                        val dots: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                            slides.forEachIndexed { index, _ ->
+                                val selected = index == pager.currentPage % slides.size
+                                Box(Modifier.padding(horizontal = 3.dp).size(if (selected) 9.dp else 6.dp)
+                                    .clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant))
+                            }
                         }
+                        // Liquid Glass: the page dots sit in a small Liqueed capsule.
+                        if (liquid) LiqueedCapsule(padding = PaddingValues(horizontal = 8.dp, vertical = 5.dp), content = dots)
+                        else Row(verticalAlignment = Alignment.CenterVertically, content = dots)
                     }
                 }
             }

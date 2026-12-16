@@ -2,6 +2,7 @@ package com.dark.darknama.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
@@ -102,6 +103,13 @@ sealed class AppScreens(
         route = "settings/theme",
         resourceId = R.string.theme_settings,
         icon = Icons.Default.FormatColorFill,
+        showBottomBar = false
+    )
+
+    data object LiqueedSettings : AppScreens(
+        route = "settings/liqueed",
+        resourceId = R.string.liqueed_title,
+        icon = Icons.Default.AutoAwesome,
         showBottomBar = false
     )
 

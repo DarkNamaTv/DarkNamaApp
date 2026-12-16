@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -33,7 +34,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.TextFields
 import com.dark.darknama.ui.theme.GlassAlertDialog as AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.dark.darknama.ui.theme.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.CardDefaults
@@ -260,6 +261,18 @@ fun SettingsScreen(
                     })),
                 onClick = { navController?.navigate(AppScreens.ThemeSettings.route) },
                 modifier = Modifier.tvFocusItem("settings-theme", initial = true)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // ---------- Liqueed glass: backdrop provider + parameters ----------
+        item(key = "settings-liqueed") {
+            SettingsNavigationCard(
+                icon = Icons.Default.AutoAwesome,
+                title = stringResource(R.string.liqueed_title),
+                summary = stringResource(R.string.liqueed_summary),
+                onClick = { navController?.navigate(AppScreens.LiqueedSettings.route) },
+                modifier = Modifier.tvFocusItem("settings-liqueed")
             )
             Spacer(modifier = Modifier.height(12.dp))
         }

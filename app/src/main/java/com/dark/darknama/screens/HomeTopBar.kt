@@ -30,7 +30,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material3.Button
+import com.dark.darknama.ui.theme.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +79,11 @@ import com.dark.darknama.R
 import com.dark.darknama.components.goldFocus
 import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.tvFocusItem
+import com.dark.darknama.ui.theme.Liqueed
+import com.dark.darknama.ui.theme.LiqueedCapsule
+import com.dark.darknama.ui.theme.LocalVisualStyle
+import com.dark.darknama.ui.theme.VisualStyle
+import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.ui.settings.UpdateViewModel
 import com.dark.darknama.utils.ProfileStore
 import com.dark.darknama.utils.WeatherInfo
@@ -171,7 +176,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                     WeatherChip()
                     Spacer(Modifier.weight(1f))
                     Box {
-                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ShortcutCapsule(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                             val movies = stringResource(R.string.movies)
                             val series = stringResource(R.string.series)
                             val live = stringResource(R.string.live_tv)
@@ -231,10 +236,12 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                 val gemini = stringResource(R.string.gemini)
                 val notifications = stringResource(R.string.notifications_title)
                 val settings = stringResource(R.string.settings)
-                MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
-                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
-                    track(notifications), badge = updateState.release != null) { showNotifications = true }
-                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                ShortcutCapsule {
+                    MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+                    MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                        track(notifications), badge = updateState.release != null) { showNotifications = true }
+                    MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                }
             }
         } else
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -249,10 +256,12 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                 val gemini = stringResource(R.string.gemini)
                 val notifications = stringResource(R.string.notifications_title)
                 val settings = stringResource(R.string.settings)
-                MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
-                MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
-                    track(notifications), badge = updateState.release != null) { showNotifications = true }
-                MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                ShortcutCapsule {
+                    MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
+                    MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
+                        track(notifications), badge = updateState.release != null) { showNotifications = true }
+                    MinimalIconButton(Icons.Default.Settings, settings, "home-nav-settings", track(settings)) { go(AppScreens.Settings.route) }
+                }
             }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -281,6 +290,22 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     }
 }
 
+/** The upper-right shortcuts share one Liqueed glass capsule (other styles: a plain row). */
+@Composable
+private fun ShortcutCapsule(
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(0.dp),
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    if (LocalVisualStyle.current == VisualStyle.LIQUID_GLASS) {
+        LiqueedCapsule(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 3.dp)) {
+            content()
+        }
+    } else {
+        Row(horizontalArrangement = horizontalArrangement, verticalAlignment = Alignment.CenterVertically,
+            content = content)
+    }
+}
+
 @Composable
 private fun MinimalIconButton(
     icon: ImageVector,
@@ -297,7 +322,10 @@ private fun MinimalIconButton(
         modifier = Modifier.tvFocusItem(focusKey).size(40.dp)
             .goldFocus(focused, CircleShape)
             .clip(CircleShape)
-            .background(if (focused) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+            .then(if (focused && LocalVisualStyle.current == VisualStyle.LIQUID_GLASS)
+                // Focused shortcut: a tinted glass pill inside the capsule.
+                Modifier.liqueedSurface(CircleShape, Liqueed.accent(MaterialTheme.colorScheme.primary, 0.42f), shadow = false)
+            else Modifier.background(if (focused) Color.White.copy(alpha = 0.14f) else Color.Transparent))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -348,8 +376,11 @@ private fun WeatherChip(compact: Boolean = false) {
     }
     val info = weather ?: return
     Row(
-        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.10f))
-            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 4.dp else 6.dp),
+        modifier = (if (LocalVisualStyle.current == VisualStyle.LIQUID_GLASS)
+            // Liqueed card: glass fill, sheen and a bright rim.
+            Modifier.liqueedSurface(RoundedCornerShape(if (compact) 18.dp else 22.dp), Liqueed.Control)
+        else Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.10f)))
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 5.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(info.emoji, fontSize = if (compact) 18.sp else 24.sp)

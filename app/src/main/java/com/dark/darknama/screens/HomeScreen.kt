@@ -96,7 +96,9 @@ import coil.compose.AsyncImage
 import com.dark.darknama.VideoPlayerActivity
 import com.dark.darknama.data.model.HomeSlide
 import com.dark.darknama.data.model.PlaybackRecord
+import com.dark.darknama.ui.theme.Liqueed
 import com.dark.darknama.ui.theme.LocalAdaptiveBackdrop
+import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.ui.home.HomeBannerViewModel
@@ -275,8 +277,6 @@ private fun ContinueWatchingRow(records: List<PlaybackRecord>) {
     }
 }
 
-private val cardRim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f),
-    Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.26f)))
 private val cardScrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))
 
 /** A resumable title: poster in a glass frame, with where you stopped and a progress bar. */
@@ -299,7 +299,7 @@ private fun ContinueCard(entry: PlaybackRecord, onClick: () -> Unit) {
     Box(
         modifier = Modifier.tvFocusItem("home-cw-${entry.key}").width(150.dp)
             .goldFocus(focused, frame, scaleOnFocus = true)
-            .clip(frame).background(Color.White.copy(alpha = 0.09f)).border(1.2.dp, cardRim, frame)
+            .liqueedSurface(frame, Liqueed.Card)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(4.dp)
     ) {
@@ -367,7 +367,7 @@ private fun VideoCard(video: YouTubeVideo, focusKey: String, onClick: () -> Unit
     Box(
         modifier = Modifier.tvFocusItem(focusKey).width(240.dp)
             .goldFocus(focused, frame, scaleOnFocus = true)
-            .clip(frame).background(Color.White.copy(alpha = 0.09f)).border(1.2.dp, cardRim, frame)
+            .liqueedSurface(frame, Liqueed.Card)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(4.dp)
     ) {
@@ -397,7 +397,7 @@ private fun OpenSmartTubeTile(installed: Boolean) {
     Column(
         modifier = Modifier.tvFocusItem("home-yt-open").width(240.dp).aspectRatio(16f / 9f)
             .goldFocus(focused, frame, scaleOnFocus = true)
-            .clip(frame).background(Color.White.copy(alpha = 0.12f)).border(1.2.dp, cardRim, frame)
+            .liqueedSurface(frame, Liqueed.Card)
             .clickable(interactionSource = interaction, indication = null) { YouTubeFeed.openSmartTube(context) },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -419,7 +419,7 @@ private fun SmartTubeHintTile(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier.tvFocusItem("home-st-hint").width(240.dp).aspectRatio(16f / 9f)
             .goldFocus(focused, frame, scaleOnFocus = true)
-            .clip(frame).background(Color.White.copy(alpha = 0.10f)).border(1.2.dp, cardRim, frame)
+            .liqueedSurface(frame, Liqueed.Card)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(16.dp),
         contentAlignment = Alignment.Center
@@ -467,7 +467,7 @@ private fun ConnectYouTubeRow() {
                 color = Color.White, fontSize = 14.sp,
                 modifier = Modifier.tvFocusItem("home-yt-connect").width(420.dp)
                     .goldFocus(focused, frame)
-                    .clip(frame).background(Color.White.copy(alpha = 0.10f)).border(1.2.dp, cardRim, frame)
+                    .liqueedSurface(frame, Liqueed.Card)
                     .clickable(interactionSource = interaction, indication = null) { HomeEvents.requestProfile() }
                     .padding(16.dp)
             )
@@ -518,7 +518,7 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     var grabbed by remember { mutableStateOf<String?>(null) }
     var order by remember(apps) { mutableStateOf(apps) }
-    val panel = RoundedCornerShape(10.dp)
+    val panel = RoundedCornerShape(24.dp)
 
     fun move(pkg: String, delta: Int) {
         val list = order.toMutableList()
@@ -552,9 +552,8 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(panel)
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), panel)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .liqueedSurface(panel, Liqueed.Clear, shadow = false)) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
@@ -588,13 +587,12 @@ private fun AppTrayRow(apps: List<LauncherApp>, onAll: () -> Unit) {
 private fun ReorderTile(editing: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier.tvFocusItem("home-reorder-apps").size(width = 188.dp, height = 106.dp)
             .goldFocus(focused, shape, scaleOnFocus = true)
-            .clip(shape)
-            .background(if (editing) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .liqueedSurface(shape, if (editing) Liqueed.accent(MaterialTheme.colorScheme.primary, 0.50f)
+                else Liqueed.Card, shadow = false)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -631,14 +629,12 @@ private fun AppTile(
             }
         }
     }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = Modifier.tvFocusItem(focusKey).size(width = 188.dp, height = 106.dp)
             .goldFocus(focused, shape, scaleOnFocus = true)
-            .clip(shape)
-            .background(if (hasBanner) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f))
-            .border(if (grabbed) 3.dp else 1.dp,
-                if (grabbed) Color(0xFFFFB46B) else Color.White.copy(alpha = 0.28f), shape)
+            .liqueedSurface(shape, Liqueed.Card, shadow = false, overContent = hasBanner)
+            .then(if (grabbed) Modifier.border(3.dp, Color(0xFFFFB46B), shape) else Modifier)
             .onPreviewKeyEvent { event ->
                 if (grabbed && event.type == KeyEventType.KeyDown) {
                     when (event.key) {
@@ -672,13 +668,11 @@ private fun AppTile(
 private fun AllAppsTile(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier.tvFocusItem("home-all-apps").size(width = 188.dp, height = 106.dp)
             .goldFocus(focused, shape, scaleOnFocus = true)
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.10f))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .liqueedSurface(shape, Liqueed.Card, shadow = false)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

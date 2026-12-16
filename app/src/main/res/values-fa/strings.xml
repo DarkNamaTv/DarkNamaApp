@@ -448,4 +448,35 @@
     <string name="wallpaper_timer_hours">هر %d ساعت</string>
     <string name="wallpaper_timer_minutes">هر %d دقیقه</string>
     <string name="wallpaper_timer_custom_hint">دقیقه دلخواه (۱ تا ۱۰۰۸۰)</string>
+
+    <!-- Liqueed glass settings -->
+    <string name="liqueed_title">شیشه لیکوید</string>
+    <string name="liqueed_summary">ارائه‌دهنده پس‌زمینه، پیش‌تنظیم‌ها و پارامترهای شیشه</string>
+    <string name="liqueed_backdrop_title">ارائه‌دهنده پس‌زمینه</string>
+    <string name="liqueed_backdrop_toggle">اتصال ارائه‌دهنده پس‌زمینه</string>
+    <string name="liqueed_backdrop_hint">شیشه تصویر پس‌زمینه پشت خود را نمونه‌برداری می‌کند: محو زنده و شکست نور لبه، مانند کتابخانه کامل لیکوید.</string>
+    <string name="liqueed_status_connected">ارائه‌دهنده پس‌زمینه متصل است</string>
+    <string name="liqueed_status_disconnected">ارائه‌دهنده پس‌زمینه متصل نیست (شیشه ساده)</string>
+    <string name="liqueed_blur_ok">محو زنده روی این دستگاه در دسترس است</string>
+    <string name="liqueed_blur_unsupported">محو زنده به اندروید ۱۲ یا بالاتر نیاز دارد</string>
+    <string name="liqueed_refraction_ok">شکست نور لبه روی این دستگاه در دسترس است</string>
+    <string name="liqueed_refraction_unsupported">شکست نور لبه به اندروید ۱۳ یا بالاتر نیاز دارد</string>
+    <string name="liqueed_style_note">پس‌زمینه همان تصویر سبک شیشه مایع است، پس نمونه‌برداری در سبک شیشه مایع کار می‌کند.</string>
+    <string name="liqueed_preset_title">پیش‌تنظیم</string>
+    <string name="liqueed_preset_default">پیش‌فرض</string>
+    <string name="liqueed_preset_clear">شفاف</string>
+    <string name="liqueed_preset_frosted">مات</string>
+    <string name="liqueed_preset_aurora">شفق</string>
+    <string name="liqueed_preset_smoke">دودی</string>
+    <string name="liqueed_params_title">پارامترها</string>
+    <string name="liqueed_param_blur">محو شدن</string>
+    <string name="liqueed_param_refraction">شکست نور لبه</string>
+    <string name="liqueed_param_opacity">کدری شیشه</string>
+    <string name="liqueed_param_rim">ضخامت لبه</string>
+    <string name="liqueed_param_shadow">عمق سایه</string>
+    <string name="liqueed_reset">بازنشانی پارامترها</string>
+    <string name="liqueed_reset_hint">بازگشت به مقادیر پیش‌فرض لیکوید</string>
+    <string name="liqueed_preview_title">پیش‌نمایش لیکوید</string>
+    <string name="liqueed_preview_text">تغییرات همزمان روی کل برنامه اعمال می‌شوند.</string>
+    <string name="liqueed_preview_button">دکمه</string>
 </resources>

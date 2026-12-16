@@ -282,6 +282,7 @@ fun MainScreen(
         currentRoute?.startsWith("country") == true -> AppScreens.Country
         currentRoute == "favorites" -> AppScreens.Favorites
         currentRoute == AppScreens.ThemeSettings.route -> AppScreens.ThemeSettings
+        currentRoute == AppScreens.LiqueedSettings.route -> AppScreens.LiqueedSettings
         currentRoute == AppScreens.PlayerSettings.route -> AppScreens.PlayerSettings
         currentRoute == AppScreens.ServerSettings.route -> AppScreens.ServerSettings
         currentRoute == AppScreens.FontSettings.route -> AppScreens.FontSettings

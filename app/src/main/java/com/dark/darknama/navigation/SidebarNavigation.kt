@@ -56,7 +56,9 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.dark.darknama.components.tvFocusBorder
+import com.dark.darknama.ui.theme.Liqueed
 import com.dark.darknama.ui.theme.chromeContainerColor
+import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.ui.theme.glassChrome
 
 /** D-pad edge navigation enters this rail; pressing toward content returns to the last control. */
@@ -76,9 +78,10 @@ fun SidebarNavigation(
     NavigationRail(
         modifier = Modifier.fillMaxHeight().width(112.dp)
             .padding(top = 24.dp, bottom = 24.dp)
-            .glassChrome(RoundedCornerShape(topEnd = if (liquid) 30.dp else 18.dp,
-                bottomEnd = if (liquid) 30.dp else 18.dp)),
-        containerColor = chromeContainerColor(),
+            .then(if (liquid) Modifier.liqueedSurface(
+                RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp), Liqueed.Default)
+            else Modifier.glassChrome(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))),
+        containerColor = if (liquid) Color.Transparent else chromeContainerColor(),
         header = { Spacer(Modifier.height(8.dp)) }
     ) {
         Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -119,11 +122,8 @@ fun SidebarNavigation(
                         val pill = RoundedCornerShape(22.dp)
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.width(100.dp).scale(scale).then(
-                                if (liquid && selected) Modifier.clip(pill)
-                                    .background(Brush.verticalGradient(listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))))
-                                    .border(1.dp, Color.White.copy(alpha = 0.45f), pill)
+                                if (liquid && selected) Modifier
+                                    .liqueedSurface(pill, Liqueed.accent(MaterialTheme.colorScheme.primary, 0.55f), shadow = false)
                                     .padding(vertical = 6.dp)
                                 else Modifier)) {
                             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

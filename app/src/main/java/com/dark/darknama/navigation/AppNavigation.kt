@@ -30,6 +30,7 @@ import com.dark.darknama.screens.SplashScreen
 import com.dark.darknama.screens.settings.FontSettingsScreen
 import com.dark.darknama.screens.settings.PlayerSettingsScreen
 import com.dark.darknama.screens.settings.ServerSettingsScreen
+import com.dark.darknama.screens.settings.LiqueedSettingsScreen
 import com.dark.darknama.screens.settings.ThemeSettingsScreen
 import com.dark.darknama.ui.country.CountryViewModel
 import com.dark.darknama.ui.movies.MoviesViewModel
@@ -103,6 +104,9 @@ fun AppNavigation(
         } }
         composable(AppScreens.ThemeSettings.route) { entry -> TvDestination(entry) {
             ThemeSettingsScreen(navController, onThemeSettingsChanged)
+        } }
+        composable(AppScreens.LiqueedSettings.route) { entry -> TvDestination(entry) {
+            LiqueedSettingsScreen(navController)
         } }
         composable(AppScreens.PlayerSettings.route) { entry -> TvDestination(entry) {
             PlayerSettingsScreen(navController)

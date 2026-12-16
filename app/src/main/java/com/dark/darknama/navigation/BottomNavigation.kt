@@ -49,7 +49,9 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.dark.darknama.components.settingsFocusBorder
+import com.dark.darknama.ui.theme.Liqueed
 import com.dark.darknama.ui.theme.LocalVisualStyle
+import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.ui.theme.VisualStyle
 import com.dark.darknama.ui.theme.chromeContainerColor
 import com.dark.darknama.ui.theme.contrastingOver
@@ -70,7 +72,11 @@ fun BottomNavigationBar(navController: NavController) {
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 2.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(modifier = Modifier.glassChrome(shape), shape = shape, color = chromeContainerColor()) {
+        val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
+        Surface(
+            modifier = if (liquid) Modifier.liqueedSurface(shape, Liqueed.Default.copy(elevation = 14.dp))
+                else Modifier.glassChrome(shape),
+            shape = shape, color = if (liquid) Color.Transparent else chromeContainerColor()) {
             Row(
                 Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -81,7 +87,7 @@ fun BottomNavigationBar(navController: NavController) {
                     val interaction = remember(screen.route) { MutableInteractionSource() }
                     val focused by interaction.collectIsFocusedAsState()
                     val pill by animateColorAsState(
-                        if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent,
+                        if (selected && !liquid) Color.White.copy(alpha = 0.20f) else Color.Transparent,
                         animationSpec = tween(180), label = "nav-pill")
                     val tint by animateColorAsState(
                         if (selected) colors.primary else colors.onSurfaceVariant,
@@ -89,6 +95,10 @@ fun BottomNavigationBar(navController: NavController) {
                     Box(
                         Modifier.size(38.dp).settingsFocusBorder(focused, CircleShape).clip(CircleShape)
                             .background(pill, CircleShape)
+                            // Liqueed: the current page is a tinted glass pill inside the capsule.
+                            .then(if (selected && liquid)
+                                Modifier.liqueedSurface(CircleShape, Liqueed.accent(colors.primary, 0.45f), shadow = false)
+                            else Modifier)
                             .selectable(selected = selected, interactionSource = interaction,
                                 indication = null, role = Role.Tab) {
                                 if (!selected) navController.navigate(screen.route) {

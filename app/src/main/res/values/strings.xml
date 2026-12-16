@@ -448,4 +448,35 @@
     <string name="wallpaper_timer_hours">Every %d hours</string>
     <string name="wallpaper_timer_minutes">Every %d minutes</string>
     <string name="wallpaper_timer_custom_hint">Custom minutes (1–10080)</string>
+
+    <!-- Liqueed glass settings -->
+    <string name="liqueed_title">Liqueed glass</string>
+    <string name="liqueed_summary">Backdrop provider, presets and glass parameters</string>
+    <string name="liqueed_backdrop_title">Backdrop provider</string>
+    <string name="liqueed_backdrop_toggle">Connect backdrop provider</string>
+    <string name="liqueed_backdrop_hint">Glass samples the wallpaper behind it: live blur and edge refraction, like the full Liqueed library.</string>
+    <string name="liqueed_status_connected">Backdrop provider connected</string>
+    <string name="liqueed_status_disconnected">Backdrop provider not connected (plain glass)</string>
+    <string name="liqueed_blur_ok">Live blur available on this device</string>
+    <string name="liqueed_blur_unsupported">Live blur needs Android 12 or newer</string>
+    <string name="liqueed_refraction_ok">Edge refraction available on this device</string>
+    <string name="liqueed_refraction_unsupported">Edge refraction needs Android 13 or newer</string>
+    <string name="liqueed_style_note">The backdrop is the Liquid Glass wallpaper, so sampling works in the Liquid Glass style.</string>
+    <string name="liqueed_preset_title">Preset</string>
+    <string name="liqueed_preset_default">Default</string>
+    <string name="liqueed_preset_clear">Clear</string>
+    <string name="liqueed_preset_frosted">Frosted</string>
+    <string name="liqueed_preset_aurora">Aurora</string>
+    <string name="liqueed_preset_smoke">Smoke</string>
+    <string name="liqueed_params_title">Parameters</string>
+    <string name="liqueed_param_blur">Blur</string>
+    <string name="liqueed_param_refraction">Edge refraction</string>
+    <string name="liqueed_param_opacity">Glass opacity</string>
+    <string name="liqueed_param_rim">Rim width</string>
+    <string name="liqueed_param_shadow">Shadow depth</string>
+    <string name="liqueed_reset">Reset parameters</string>
+    <string name="liqueed_reset_hint">Back to Liqueed\'s defaults</string>
+    <string name="liqueed_preview_title">Liqueed preview</string>
+    <string name="liqueed_preview_text">Changes apply to the whole app as you make them.</string>
+    <string name="liqueed_preview_button">Button</string>
 </resources>

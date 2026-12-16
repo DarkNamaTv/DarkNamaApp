@@ -189,6 +189,8 @@ fun DarkNamaTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    // The user's Liqueed glass settings must be loaded before any surface reads them.
+    remember(context) { LiqueedSettings.ensureLoaded(context) }
     // Neon uses a dark base regardless of the light/system mode; the other
     // styles retain the user's chosen light/dark preference.
     val darkTheme = themeSettings.style == VisualStyle.NEON_GLASS ||
@@ -383,25 +385,31 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
     val strength = if (hasWallpaper) 0.55f else 1f
 
     CompositionLocalProvider(LocalAdaptiveBackdrop provides adaptive) {
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            Box(Modifier.fillMaxSize().drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF1B130E), Color(0xFF0C0806))))
-            })
-            if (hasWallpaper) {
-                WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur)
-            }
-            Box(Modifier.fillMaxSize().drawBehind {
-                drawRect(Brush.radialGradient(
-                    listOf(glowA.value.copy(alpha = 0.40f * strength), Color.Transparent),
-                    center = Offset(size.width * 0.14f, size.height * 0.10f),
-                    radius = size.maxDimension * 0.72f))
-                drawRect(Brush.radialGradient(
-                    listOf(glowB.value.copy(alpha = 0.30f * strength), Color.Transparent),
-                    center = Offset(size.width * 0.92f, size.height * 0.86f),
-                    radius = size.maxDimension * 0.62f))
-            })
-            content()
-        }
+        // The background layers are the Liqueed backdrop: when the provider is connected in Settings,
+        // glass surfaces sample them (blur and refraction). Everything else is drawn above, unsampled.
+        LiqueedBackdropHost(
+            enabled = LiqueedSettings.params.backdrop,
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            background = {
+                Box(Modifier.fillMaxSize().drawBehind {
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF1B130E), Color(0xFF0C0806))))
+                })
+                if (hasWallpaper) {
+                    WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur)
+                }
+                Box(Modifier.fillMaxSize().drawBehind {
+                    drawRect(Brush.radialGradient(
+                        listOf(glowA.value.copy(alpha = 0.40f * strength), Color.Transparent),
+                        center = Offset(size.width * 0.14f, size.height * 0.10f),
+                        radius = size.maxDimension * 0.72f))
+                    drawRect(Brush.radialGradient(
+                        listOf(glowB.value.copy(alpha = 0.30f * strength), Color.Transparent),
+                        center = Offset(size.width * 0.92f, size.height * 0.86f),
+                        radius = size.maxDimension * 0.62f))
+                })
+            },
+            content = { content() }
+        )
     }
 }
 

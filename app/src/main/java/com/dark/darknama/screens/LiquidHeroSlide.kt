@@ -53,7 +53,8 @@ import coil.request.ImageRequest
 import androidx.compose.runtime.remember
 import com.dark.darknama.R
 import com.dark.darknama.data.model.HomeSlide
-import com.dark.darknama.ui.theme.glassBorder
+import com.dark.darknama.ui.theme.Liqueed
+import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.utils.BackdropBlur
 import com.dark.darknama.utils.PosterCutout
 import androidx.compose.ui.res.stringResource
@@ -84,7 +85,9 @@ fun LiquidHeroSlide(
         label = "hero-appear")
 
     Box(modifier) {
-        Box(Modifier.matchParentSize().clip(panel).glassBorder(panel)
+        // The slider card is a Liqueed glass panel: artwork inside, glass veil and bright rim on top.
+        Box(Modifier.matchParentSize()
+            .liqueedSurface(panel, Liqueed.Frosted.copy(elevation = if (compact) 12.dp else 18.dp), overContent = true)
             .background(Color.Black.copy(alpha = 0.30f))) {
             // A real Gaussian blur of a 640x360 copy, computed once off the UI thread and cached;
             // it fades in when ready, so there is never a blocky or half-sharp frame.
@@ -193,8 +196,7 @@ private data class CutoutState(val done: Boolean, val bitmap: ImageBitmap?)
 private fun GlassChip(content: @Composable RowScope.() -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
-        modifier = Modifier.clip(shape).background(Color.White.copy(alpha = 0.14f))
-            .border(0.8.dp, Color.White.copy(alpha = 0.30f), shape)
+        modifier = Modifier.liqueedSurface(shape, Liqueed.Control.copy(elevation = 0.dp, sampleBackdrop = false), shadow = false)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
