@@ -56,7 +56,35 @@ object YouTubeFeed {
     @Volatile private var subsCache: Pair<Long, List<YouTubeVideo>>? = null
 
     /** What's popular right now in your region (YouTube's "most popular" chart). */
-    suspend fun trending(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+    suspend fun trending(context: Context): List<YouTubeVideo> =
+        persisted(context, "yt_trending") { fetchTrending(context) }
+
+    /** The newest uploads from channels you subscribe to. */
+    suspend fun subscriptions(context: Context): List<YouTubeVideo> =
+        persisted(context, "yt_subscriptions") { fetchSubscriptions(context) }
+
+    /** Fresh rows are saved; with no network (or no answer) the last saved row is shown. */
+    private suspend fun persisted(
+        context: Context, name: String, fetch: suspend () -> List<YouTubeVideo>
+    ): List<YouTubeVideo> {
+        OfflineCache.init(context)
+        val key = OfflineCache.key(name)
+        val fresh = try { fetch() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        if (fresh.isNotEmpty()) {
+            OfflineCache.write(key, JSONArray().also { array -> fresh.forEach { v -> array.put(JSONObject()
+                .put("id", v.id).put("title", v.title).put("channel", v.channel).put("thumb", v.thumbnail)
+                .put("published", v.publishedAt).put("description", v.description)) } }.toString())
+            return fresh
+        }
+        return try {
+            val array = JSONArray(OfflineCache.read(key) ?: return emptyList())
+            (0 until array.length()).map { i -> array.getJSONObject(i).let {
+                YouTubeVideo(it.optString("id"), it.optString("title"), it.optString("channel"),
+                    it.optString("thumb"), it.optString("published"), it.optString("description")) } }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private suspend fun fetchTrending(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
         trendingCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
         val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
         val region = Locale.getDefault().country.ifBlank { "US" }
@@ -67,8 +95,7 @@ object YouTubeFeed {
         list
     }
 
-    /** The newest uploads from channels you subscribe to. */
-    suspend fun subscriptions(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+    private suspend fun fetchSubscriptions(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
         subsCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
         val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
         val subs = get("$API/subscriptions?part=snippet&mine=true&maxResults=16&order=relevance", token)

@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
         
         // One shared image loader tuned for TV: poster art is cached hard (the server's cache
         // headers would otherwise force re-downloads while scrolling) and decoded as RGB_565.
+        com.dark.darknama.utils.OfflineCache.init(this)
         coil.Coil.setImageLoader(
             coil.ImageLoader.Builder(this)
                 .allowRgb565(true)
@@ -111,8 +112,10 @@ class MainActivity : ComponentActivity() {
                 .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.22).build() }
                 .diskCache {
                     coil.disk.DiskCache.Builder()
-                        .directory(java.io.File(cacheDir, "image_cache"))
-                        .maxSizeBytes(256L * 1024 * 1024).build()
+                        // In files/ (not cache/) so Android never clears the saved posters and thumbnails
+                        // to free space; they stay available offline.
+                        .directory(java.io.File(filesDir, "image_cache"))
+                        .maxSizeBytes(512L * 1024 * 1024).build()
                 }
                 .build()
         )

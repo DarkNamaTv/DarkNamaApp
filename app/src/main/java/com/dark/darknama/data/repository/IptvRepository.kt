@@ -1,6 +1,7 @@
 package com.dark.darknama.data.repository
 
 import com.dark.darknama.data.model.TvChannel
+import com.dark.darknama.utils.OfflineCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -105,15 +106,25 @@ class IptvRepository {
             cache[playlistUrl]?.let { return it }
         }
         return withContext(Dispatchers.IO) {
-            val request = Request.Builder()
-                .url(playlistUrl)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 10) DarkNama/2.0")
-                .build()
-            val body = client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw Exception("Server returned error: ${response.code}")
+            val key = OfflineCache.keyForUrl(playlistUrl)
+            val body = try {
+                if (!OfflineCache.isOnline()) throw java.io.IOException("offline")
+                val request = Request.Builder()
+                    .url(playlistUrl)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 10) DarkNama/2.0")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw Exception("Server returned error: ${response.code}")
+                    }
+                    (response.body?.string() ?: throw Exception("Empty playlist response"))
+                        .also { OfflineCache.write(key, it) }
                 }
-                response.body?.string() ?: throw Exception("Empty playlist response")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No network: the last downloaded copy of this playlist keeps the channel list usable.
+                OfflineCache.read(key) ?: throw e
             }
             val channels = parseM3u(body)
             if (channels.isNotEmpty()) {
