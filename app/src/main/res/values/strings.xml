@@ -479,4 +479,6 @@
     <string name="liqueed_preview_title">Liqueed preview</string>
     <string name="liqueed_preview_text">Changes apply to the whole app as you make them.</string>
     <string name="liqueed_preview_button">Button</string>
+    <string name="liqueed_device_api">Android %1$s (API %2$d)</string>
+    <string name="liqueed_sharp_hint">Blur and refraction show best over a sharp wallpaper: lower "Wallpaper blur" in Theme settings.</string>
 </resources>

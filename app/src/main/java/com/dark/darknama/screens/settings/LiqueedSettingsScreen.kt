@@ -90,6 +90,13 @@ fun LiqueedSettingsScreen(navController: NavController?) {
                     StatusLine(
                         stringResource(if (LiqueedSettings.refractionSupported) R.string.liqueed_refraction_ok
                             else R.string.liqueed_refraction_unsupported), LiqueedSettings.refractionSupported)
+                    Text(stringResource(R.string.liqueed_device_api, android.os.Build.VERSION.RELEASE,
+                        android.os.Build.VERSION.SDK_INT),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.liqueed_sharp_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.liqueed_style_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)

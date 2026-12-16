@@ -315,7 +315,9 @@ fun MainScreen(
         bottomBar = {
             // Only show bottom bar if the current screen requires it and we're not on splash
             // and we're not on TV (TV uses sidebar instead)
-            if (!isTv && currentScreen.showBottomBar && currentRoute != AppScreens.Splash.route) {
+            // In phone landscape the same shortcuts live in the Home top-right capsule instead.
+            if (!isTv && configuration.screenWidthDp < 560 && currentScreen.showBottomBar &&
+                currentRoute != AppScreens.Splash.route) {
                 BottomNavigationBar(navController)
             }
         }

@@ -479,4 +479,6 @@
     <string name="liqueed_preview_title">پیش‌نمایش لیکوید</string>
     <string name="liqueed_preview_text">تغییرات همزمان روی کل برنامه اعمال می‌شوند.</string>
     <string name="liqueed_preview_button">دکمه</string>
+    <string name="liqueed_device_api">اندروید %1$s (API %2$d)</string>
+    <string name="liqueed_sharp_hint">محو و شکست نور روی تصویر پس‌زمینه واضح بهتر دیده می‌شوند: «میزان محو بودن پس‌زمینه» را در تنظیمات تم کم کنید.</string>
 </resources>

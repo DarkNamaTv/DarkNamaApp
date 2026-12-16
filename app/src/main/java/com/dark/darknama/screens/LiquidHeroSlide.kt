@@ -55,7 +55,6 @@ import com.dark.darknama.R
 import com.dark.darknama.data.model.HomeSlide
 import com.dark.darknama.ui.theme.Liqueed
 import com.dark.darknama.ui.theme.liqueedSurface
-import com.dark.darknama.utils.BackdropBlur
 import com.dark.darknama.utils.PosterCutout
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
@@ -73,7 +72,7 @@ fun LiquidHeroSlide(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
-    val panel = RoundedCornerShape(if (compact) 22.dp else 30.dp)
+    val panel = RoundedCornerShape(28.dp)
     // done = finished trying; cutout = null means unavailable (fallback to the plain poster).
     val cutoutState by produceState(CutoutState(false, null), slide.poster) {
         value = CutoutState(true, PosterCutout.get(context, slide.poster)?.asImageBitmap())
@@ -85,30 +84,15 @@ fun LiquidHeroSlide(
         label = "hero-appear")
 
     Box(modifier) {
-        // The slider card is a Liqueed glass panel: artwork inside, glass veil and bright rim on top.
+        // The slider card is a real Liqueed glass card: a rounded rectangle of clear glass that
+        // samples the wallpaper (blur + edge refraction when the backdrop provider is connected).
+        // No poster picture fills it; only a soft scrim keeps the title readable.
         Box(Modifier.matchParentSize()
-            .liqueedSurface(panel, Liqueed.Frosted.copy(elevation = if (compact) 12.dp else 18.dp), overContent = true)
-            .background(Color.Black.copy(alpha = 0.30f))) {
-            // A real Gaussian blur of a 640x360 copy, computed once off the UI thread and cached;
-            // it fades in when ready, so there is never a blocky or half-sharp frame.
-            val blurred by produceState<android.graphics.Bitmap?>(null, slide.backdrop) {
-                value = BackdropBlur.get(context, slide.backdrop)
-            }
-            val blurredImage = remember(blurred) { blurred?.asImageBitmap() }
-            val blurAlpha by animateFloatAsState(if (blurredImage != null) 0.95f else 0f,
-                animationSpec = tween(durationMillis = 350), label = "hero-blur")
-            blurredImage?.let {
-                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop,
-                    alpha = blurAlpha, filterQuality = FilterQuality.High,
-                    modifier = Modifier.matchParentSize())
-            }
-            // One overlay: dark on the left for text, opening up on the right, darker at the foot.
+            .liqueedSurface(panel, Liqueed.Default.copy(elevation = if (compact) 12.dp else 18.dp))) {
             Box(Modifier.matchParentSize().drawBehind {
                 drawRect(Brush.horizontalGradient(
-                    0f to Color.Black.copy(alpha = 0.82f), 0.55f to Color.Black.copy(alpha = 0.40f),
-                    1f to Color.Black.copy(alpha = 0.10f)))
-                drawRect(Brush.verticalGradient(
-                    0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)))
+                    0f to Color.Black.copy(alpha = 0.38f), 0.6f to Color.Black.copy(alpha = 0.10f),
+                    1f to Color.Transparent))
             })
         }
 
@@ -141,8 +125,7 @@ fun LiquidHeroSlide(
         } else if (cutoutState.done) {
             AsyncImage(model = slide.poster, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(topEnd = if (compact) 22.dp else 30.dp,
-                        bottomEnd = if (compact) 22.dp else 30.dp))
+                    .clip(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.Offscreen
                         alpha = appear

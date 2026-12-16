@@ -237,6 +237,18 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                 val notifications = stringResource(R.string.notifications_title)
                 val settings = stringResource(R.string.settings)
                 ShortcutCapsule {
+                    // The bottom bar is gone in landscape: its destinations join the capsule.
+                    val movies = stringResource(R.string.movies)
+                    val series = stringResource(R.string.series)
+                    val live = stringResource(R.string.live_tv)
+                    val search = stringResource(R.string.search)
+                    val favorites = stringResource(R.string.favorites)
+                    MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
+                    MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
+                    MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
+                    MinimalIconButton(Icons.Default.Search, search, "home-nav-search", track(search)) { go(AppScreens.Search.route) }
+                    MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
+                    Spacer(Modifier.width(6.dp))
                     MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
                     MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
                         track(notifications), badge = updateState.release != null) { showNotifications = true }
@@ -345,7 +357,7 @@ private fun ProfileButton(name: String, picture: String, label: String, onFocus:
     LaunchedEffect(focused) { onFocus(focused) }
     val accent = MaterialTheme.colorScheme.primary
     Box(
-        modifier = Modifier.tvFocusItem("home-profile").size(48.dp)
+        modifier = Modifier.tvFocusItem("home-profile").size(60.dp)
             .goldFocus(focused, CircleShape)
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.55f))))
@@ -357,9 +369,9 @@ private fun ProfileButton(name: String, picture: String, label: String, onFocus:
             AsyncImage(model = picture, contentDescription = label, contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize())
         } else if (name.isNotBlank()) {
-            Text(name.first().uppercase(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(name.first().uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         } else {
-            Icon(Icons.Default.Person, contentDescription = label, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(Icons.Default.Person, contentDescription = label, tint = Color.White, modifier = Modifier.size(32.dp))
         }
     }
 }
