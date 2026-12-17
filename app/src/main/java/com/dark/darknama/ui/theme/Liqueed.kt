@@ -53,6 +53,10 @@ data class LiqueedTokens(
     val radius: Dp = 28.dp,
     val blurStrength: Float = 0.22f,
     val refractionStrength: Float = 0.35f,
+    val chromaticAberration: Float = 0.10f,
+    val opticalThickness: Float = 0.86f,
+    val perimeterLensStrength: Float = 0.82f,
+    val swirl: Float = 0f,
     val borderWidth: Dp = 1.dp,
     val surfaceAlpha: Float = 0.20f,
     val elevation: Dp = 16.dp,
@@ -62,6 +66,7 @@ data class LiqueedTokens(
     init {
         require(blurStrength in 0f..1f) { "blurStrength must be in 0..1" }
         require(refractionStrength in 0f..1f) { "refractionStrength must be in 0..1" }
+        require(chromaticAberration in 0f..1f && opticalThickness in 0f..1f && perimeterLensStrength in 0f..1f && swirl in 0f..1f)
         require(surfaceAlpha in 0f..1f) { "surfaceAlpha must be in 0..1" }
     }
 }
@@ -199,6 +204,10 @@ fun Modifier.liqueedSurface(
                             height = size.height,
                             cornerRadius = cornerPx,
                             refractionPx = refractionPx,
+                            chromaticPx = t.chromaticAberration * minOf(size.width, size.height) * 0.10f,
+                            opticalThickness = t.opticalThickness,
+                            perimeterLens = t.perimeterLensStrength,
+                            swirl = t.swirl,
                             edgeBandPx = (cornerPx * 0.72f).coerceAtLeast(10f),
                             sampleMinX = sampleMin.x,
                             sampleMinY = sampleMin.y,
@@ -253,13 +262,18 @@ internal class LiqueedRefraction(private val blurPx: Float) {
      */
     fun createEffect(
         originX: Float, originY: Float, width: Float, height: Float,
-        cornerRadius: Float, refractionPx: Float, edgeBandPx: Float,
+        cornerRadius: Float, refractionPx: Float, chromaticPx: Float,
+        opticalThickness: Float, perimeterLens: Float, swirl: Float, edgeBandPx: Float,
         sampleMinX: Float, sampleMinY: Float, sampleMaxX: Float, sampleMaxY: Float,
     ): androidx.compose.ui.graphics.RenderEffect {
         shader.setFloatUniform("uSurfaceOrigin", originX, originY)
         shader.setFloatUniform("uSurfaceSize", width, height)
         shader.setFloatUniform("uCornerRadius", cornerRadius)
         shader.setFloatUniform("uRefractionPx", refractionPx)
+        shader.setFloatUniform("uChromaticPx", chromaticPx)
+        shader.setFloatUniform("uOpticalThickness", opticalThickness)
+        shader.setFloatUniform("uPerimeterLens", perimeterLens)
+        shader.setFloatUniform("uSwirl", swirl)
         shader.setFloatUniform("uEdgeBandPx", edgeBandPx)
         shader.setFloatUniform("uSampleMin", sampleMinX, sampleMinY)
         shader.setFloatUniform("uSampleMax", sampleMaxX, sampleMaxY)
@@ -285,6 +299,10 @@ internal class LiqueedRefraction(private val blurPx: Float) {
         uniform float2 uSampleMax;
         uniform float uCornerRadius;
         uniform float uRefractionPx;
+        uniform float uChromaticPx;
+        uniform float uOpticalThickness;
+        uniform float uPerimeterLens;
+        uniform float uSwirl;
         uniform float uEdgeBandPx;
 
         float2 clampBackdropCoord(float2 point) {
@@ -315,10 +333,24 @@ internal class LiqueedRefraction(private val blurPx: Float) {
             float bevel = max(edgeBand * 0.45, 1.0);
             float depth = clamp(insideDistance / bevel, 0.0, 1.0);
             float lensProfile = (1.0 - depth) * (1.0 - depth);
-            float displacement = uRefractionPx * lensProfile *
+            float displacement = uRefractionPx * uOpticalThickness * uPerimeterLens * lensProfile *
                 (1.0 - smoothstep(0.0, edgeBand, insideDistance));
-            float2 samplePoint = clampBackdropCoord(fragCoord + normal * displacement);
-            return background.eval(samplePoint);
+            float2 tangent = float2(-normal.y, normal.x);
+            float2 samplePoint = clampBackdropCoord(
+                fragCoord + normal * displacement + tangent * displacement * uSwirl * 1.2
+            );
+            half4 baseSample = background.eval(samplePoint);
+            float fringe = uChromaticPx * lensProfile * uOpticalThickness;
+            if (fringe > 0.2) {
+                half4 redSample = background.eval(clampBackdropCoord(samplePoint + normal * fringe));
+                half4 blueSample = background.eval(clampBackdropCoord(samplePoint - normal * fringe));
+                baseSample.rgb = half3(
+                    mix(baseSample.r, redSample.r, 0.5),
+                    baseSample.g,
+                    mix(baseSample.b, blueSample.b, 0.5)
+                );
+            }
+            return baseSample;
         }
         """
     }
