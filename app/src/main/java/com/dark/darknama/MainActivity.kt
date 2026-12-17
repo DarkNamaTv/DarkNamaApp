@@ -76,6 +76,7 @@ import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import com.dark.darknama.navigation.AppNavigation
 import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.BottomNavigationBar
+import com.dark.darknama.navigation.MiniAudioCapsule
 import com.dark.darknama.navigation.SidebarNavigation
 import com.dark.darknama.ui.theme.DarkNamaTheme
 import com.dark.darknama.ui.theme.LocalVisualStyle
@@ -370,6 +371,11 @@ fun MainScreen(
             Box(modifier = Modifier.padding(innerPadding)) {
                 // Pass theme settings and font settings callback to navigation
                 AppNavigation(navController, onThemeSettingsChanged, onFontSettingsChanged)
+                if (configuration.screenWidthDp >= 560) {
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
+                        MiniAudioCapsule(navController)
+                    }
+                }
             }
         }
     }
