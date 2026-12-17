@@ -48,7 +48,7 @@ enum class VisualStyle {
 val colorOptions = listOf(
     Color(0xFF838FDA), Color(0xFFFFD700), Color(0xFF536878), Color(0xFF26AF9C),
     Color(0xFF00D0FF), Color(0xFFFF0097), Color(0xFFFF0303), Color(0xFFB7FF03),
-    Color(0xFF4B4F56), Color(0xFF1E3A8A), Color(0xFFFF7A1A)
+    Color(0xFF4B4F56), Color(0xFF1E3A8A), Color(0xFFFF7A1A), Color(0xFFFFFFFF)
 )
 
 /** Localized, spoken and visible names in the same order as [colorOptions]. */
@@ -58,7 +58,7 @@ val colorOptionNames = listOf(
     com.dark.darknama.R.string.color_cyan, com.dark.darknama.R.string.color_magenta,
     com.dark.darknama.R.string.color_red, com.dark.darknama.R.string.color_lime,
     com.dark.darknama.R.string.color_graphite, com.dark.darknama.R.string.color_navy,
-    com.dark.darknama.R.string.color_orange
+    com.dark.darknama.R.string.color_orange, com.dark.darknama.R.string.color_white
 )
 
 // Warm orange is the signature accent of the Liquid Glass look.
