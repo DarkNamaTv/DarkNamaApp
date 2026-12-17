@@ -508,4 +508,21 @@
     <string name="podcasts_add">دنبال‌کردن</string>
     <string name="podcasts_remove">حذف</string>
     <string name="podcasts_refresh">به‌روزرسانی</string>
+    <string name="audio_player_title">پخش‌کننده صوتی</string>
+    <string name="audio_player_subtitle">یک پلیر برای پادکست و موسیقی</string>
+    <string name="audio_add_files">افزودن فایل</string>
+    <string name="audio_up_next">در صف پخش</string>
+    <string name="audio_track_count">%1$d قطعه</string>
+    <string name="audio_clear_queue">پاک‌کردن صف</string>
+    <string name="audio_queue_empty">صف پخش خالی است.</string>
+    <string name="audio_music_library">کتابخانه موسیقی</string>
+    <string name="audio_import">افزودن</string>
+    <string name="audio_play_all">پخش همه</string>
+    <string name="audio_library_empty">برای ساخت کتابخانه موسیقی، فایل صوتی وارد کنید.</string>
+    <string name="audio_now_playing">در حال پخش</string>
+    <string name="audio_play">پخش</string>
+    <string name="audio_pause">مکث</string>
+    <string name="audio_nothing_playing">چیزی در حال پخش نیست</string>
+    <string name="audio_choose_track">یک اپیزود پادکست انتخاب کنید یا موسیقی وارد کنید.</string>
+    <string name="audio_connecting">در حال اتصال به موتور پخش…</string>
 </resources>
