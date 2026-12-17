@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.dark.darknama.feature.podcasts.data.ITunesPodcastSearch
 import com.dark.darknama.feature.podcasts.data.PodcastDatabase
 import com.dark.darknama.feature.podcasts.data.PodcastEntity
+import com.dark.darknama.feature.podcasts.data.PodcastEpisodeEntity
 import com.dark.darknama.feature.podcasts.data.PodcastRepository
 import com.dark.darknama.feature.podcasts.data.PodcastSearchResult
 import kotlinx.coroutines.CancellationException
@@ -15,11 +16,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 data class PodcastUiState(
     val query: String = "",
     val results: List<PodcastSearchResult> = emptyList(),
     val subscriptions: List<PodcastEntity> = emptyList(),
+    val selectedShow: PodcastEntity? = null,
+    val episodes: List<PodcastEpisodeEntity> = emptyList(),
     val isSearching: Boolean = false,
     val busyFeedUrl: String? = null,
     val message: String? = null,
@@ -30,6 +34,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val dao = PodcastDatabase.get(application).podcastDao()
     private val repository = PodcastRepository(dao, searchProvider = ITunesPodcastSearch())
 
+    private var episodesJob: Job? = null
     private val _state = MutableStateFlow(PodcastUiState())
     val state: StateFlow<PodcastUiState> = _state.asStateFlow()
 
@@ -39,6 +44,22 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 _state.update { it.copy(subscriptions = shows) }
             }
         }
+    }
+
+    fun openShow(show: PodcastEntity) {
+        episodesJob?.cancel()
+        _state.update { it.copy(selectedShow = show, episodes = emptyList(), error = null, message = null) }
+        episodesJob = viewModelScope.launch {
+            dao.observeEpisodes(show.feedKey).collect { episodes ->
+                _state.update { it.copy(episodes = episodes) }
+            }
+        }
+    }
+
+    fun closeShow() {
+        episodesJob?.cancel()
+        episodesJob = null
+        _state.update { it.copy(selectedShow = null, episodes = emptyList()) }
     }
 
     fun setQuery(value: String) {
