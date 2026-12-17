@@ -129,9 +129,16 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -euo pipefail
-            APP_APK="$(find ci-apks/app -name app-debug.apk -print -quit)"
-            TEST_APK="$(find ci-apks/test -name '*androidTest*.apk' -print -quit)"
-            test -n "$APP_APK" && test -n "$TEST_APK"
+            echo "Downloaded APK files:"
+            find ci-apks -type f -name '*.apk' -print
+            APP_APK="$(find ci-apks/app -type f -name '*.apk' ! -iname '*androidtest*' -print -quit)"
+            TEST_APK="$(find ci-apks/test -type f -name '*.apk' -print -quit)"
+            if [ -z "$APP_APK" ] || [ -z "$TEST_APK" ]; then
+              echo "Required APK missing; app=$APP_APK test=$TEST_APK"
+              exit 1
+            fi
+            echo "App APK: $APP_APK"
+            echo "Test APK: $TEST_APK"
             adb install -r "$APP_APK"
             adb install -r "$TEST_APK"
             TEST_OUTPUT="$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
