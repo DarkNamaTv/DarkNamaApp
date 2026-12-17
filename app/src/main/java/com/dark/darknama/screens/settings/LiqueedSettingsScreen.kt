@@ -148,6 +148,30 @@ fun LiqueedSettingsScreen(navController: NavController?) {
                     LiqueedSettings.update(context) { it.copy(opacity = v) }
                 }
             }
+            item(key = "liqueed-dispersion") {
+                LiqueedSliderRow("Edge dispersion", params.dispersion, 0f, 1f, 0.02f,
+                    { percent(it) }, "liqueed-dispersion") { v ->
+                    LiqueedSettings.update(context) { it.copy(dispersion = v) }
+                }
+            }
+            item(key = "liqueed-thickness") {
+                LiqueedSliderRow("Optical thickness", params.opticalThickness, 0f, 1f, 0.02f,
+                    { percent(it) }, "liqueed-thickness") { v ->
+                    LiqueedSettings.update(context) { it.copy(opticalThickness = v) }
+                }
+            }
+            item(key = "liqueed-perimeter-lens") {
+                LiqueedSliderRow("Perimeter lens", params.perimeterLens, 0f, 1f, 0.02f,
+                    { percent(it) }, "liqueed-perimeter-lens") { v ->
+                    LiqueedSettings.update(context) { it.copy(perimeterLens = v) }
+                }
+            }
+            item(key = "liqueed-swirl") {
+                LiqueedSliderRow("Swirl", params.swirl, 0f, 1f, 0.01f,
+                    { percent(it) }, "liqueed-swirl") { v ->
+                    LiqueedSettings.update(context) { it.copy(swirl = v) }
+                }
+            }
             item(key = "liqueed-rim") {
                 LiqueedSliderRow(stringResource(R.string.liqueed_param_rim), params.rim,
                     LiqueedSettings.RIM_MIN, LiqueedSettings.RIM_MAX, 0.25f,
