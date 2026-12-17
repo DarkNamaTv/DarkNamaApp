@@ -65,8 +65,19 @@ fun LiqueedBackdropHost(
                 if (live) Modifier.drawWithContent {
                     val captureSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                     if (captureSize.width > 0 && captureSize.height > 0) {
+                        // Draw into the GraphicsLayer's canvas, not the outer window canvas.
+                        // Calling drawContent() on the outer scope while record{} is active leaves
+                        // the recorded layer transparent even though the background appears onscreen.
+                        val contentScope = this
                         layer.record(this, layoutDirection, captureSize) {
-                            this@drawWithContent.drawContent()
+                            val layerCanvas = drawContext.canvas
+                            val windowCanvas = contentScope.drawContext.canvas
+                            contentScope.drawContext.canvas = layerCanvas
+                            try {
+                                contentScope.drawContent()
+                            } finally {
+                                contentScope.drawContext.canvas = windowCanvas
+                            }
                         }
                         drawLayer(layer)
                     } else {
