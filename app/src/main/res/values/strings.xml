@@ -508,4 +508,21 @@
     <string name="podcasts_add">Follow</string>
     <string name="podcasts_remove">Remove</string>
     <string name="podcasts_refresh">Refresh</string>
+    <string name="audio_player_title">Audio player</string>
+    <string name="audio_player_subtitle">One player for podcasts and music</string>
+    <string name="audio_add_files">Add files</string>
+    <string name="audio_up_next">Up next</string>
+    <string name="audio_track_count">%1$d tracks</string>
+    <string name="audio_clear_queue">Clear</string>
+    <string name="audio_queue_empty">Your queue is empty.</string>
+    <string name="audio_music_library">Music library</string>
+    <string name="audio_import">Import</string>
+    <string name="audio_play_all">Play all</string>
+    <string name="audio_library_empty">Import audio files to start your music library.</string>
+    <string name="audio_now_playing">Now playing</string>
+    <string name="audio_play">Play</string>
+    <string name="audio_pause">Pause</string>
+    <string name="audio_nothing_playing">Nothing playing</string>
+    <string name="audio_choose_track">Choose a podcast episode or import music.</string>
+    <string name="audio_connecting">Connecting to audio engine…</string>
 </resources>
