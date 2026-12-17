@@ -525,4 +525,5 @@
     <string name="audio_nothing_playing">Nothing playing</string>
     <string name="audio_choose_track">Choose a podcast episode or import music.</string>
     <string name="audio_connecting">Connecting to audio engine…</string>
+    <string name="color_white">White</string>
 </resources>
