@@ -133,8 +133,7 @@ class PodcastRepository(
         val provisionalKey = FeedKey.of(url.toString())
         return try {
             val resolvedKey = refreshFeed(url.toString())
-            if (resolvedKey != provisionalKey) dao.removeSubscription(provisionalKey)
-            dao.putSubscription(PodcastSubscriptionEntity(resolvedKey, System.currentTimeMillis()))
+            dao.moveSubscription(provisionalKey, PodcastSubscriptionEntity(resolvedKey, System.currentTimeMillis()))
             resolvedKey
         } catch (error: CancellationException) {
             throw error
