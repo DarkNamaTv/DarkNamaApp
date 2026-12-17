@@ -1,7 +1,5 @@
 package com.dark.darknama.ui.theme
 
-import android.graphics.Color as AndroidColor
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -9,36 +7,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertTrue
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 
+@RunWith(AndroidJUnit4::class)
 class LiqueedBackdropPipelineTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
-
-    private var backdropOrigin = Offset.Zero
-    private var surfaceOrigin = Offset.Zero
-    private var surfaceSize = Size.Zero
 
     @Test
     fun connectedCapsuleReplaysBackdropAndRefractsItsPerimeter() {
         compose.setContent {
             LiqueedBackdropHost(
                 enabled = true,
-                modifier = Modifier.fillMaxSize().onGloballyPositioned {
-                    backdropOrigin = it.positionInRoot()
-                },
+                modifier = Modifier.fillMaxSize(),
                 background = {
                     Canvas(Modifier.fillMaxSize()) {
                         var y = 0
@@ -57,16 +54,12 @@ class LiqueedBackdropPipelineTest {
                     }
                 },
                 content = {
-                    // Hide the visible source. The capsule can only show pixels replayed from
-                    // the captured backdrop GraphicsLayer.
+                    // Hide the source on screen; the glass must display the recorded layer.
                     Box(Modifier.fillMaxSize().background(Color.Black))
                     Box(
                         Modifier.offset { IntOffset(120, 420) }
                             .size(240.dp, 120.dp)
-                            .onGloballyPositioned {
-                                surfaceOrigin = it.positionInRoot()
-                                surfaceSize = Size(it.size.width.toFloat(), it.size.height.toFloat())
-                            }
+                            .testTag("liqueed-capsule")
                             .liqueedSurface(
                                 shape = Liqueed.CapsuleShape,
                                 tokens = Liqueed.Default.copy(
@@ -88,39 +81,27 @@ class LiqueedBackdropPipelineTest {
         }
 
         compose.waitForIdle()
-        SystemClock.sleep(350)
-        val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val bitmap = compose.onNodeWithTag("liqueed-capsule")
+            .captureToImage()
+            .asAndroidBitmap()
         try {
-            val contentView = compose.activity.findViewById<android.view.View>(android.R.id.content)
-            val rootLocation = IntArray(2)
-            contentView.getLocationOnScreen(rootLocation)
-            assertTrue("Surface layout was not measured: origin=$surfaceOrigin size=$surfaceSize", surfaceSize.width > 0f && surfaceSize.height > 0f)
-
-            fun sample(fx: Float, fy: Float): Pair<Int, Offset> {
-                val point = surfaceOrigin + Offset(surfaceSize.width * fx, surfaceSize.height * fy)
-                val pixel = screenshot.getPixel(
-                    point.x.toInt() + rootLocation[0],
-                    point.y.toInt() + rootLocation[1],
-                )
-                return pixel to (point - backdropOrigin)
-            }
-
-            val (centre, centreAt) = sample(0.5f, 0.5f)
+            val centre = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
             assertTrue(
-                "Capsule centre must replay the hidden backdrop, got " +
-                    "rgb(${AndroidColor.red(centre)}, ${AndroidColor.green(centre)}, ${AndroidColor.blue(centre)}), " +
-                    "rootOffset=$rootLocation surface=$surfaceOrigin backdrop=$backdropOrigin",
-                AndroidColor.red(centre) in 10..110 && AndroidColor.blue(centre) in 40..120,
+                "Capsule centre must replay the hidden backdrop; got " +
+                    "rgb(${android.graphics.Color.red(centre)}, " +
+                    "${android.graphics.Color.green(centre)}, ${android.graphics.Color.blue(centre)})",
+                android.graphics.Color.red(centre) in 10..110 &&
+                    android.graphics.Color.blue(centre) in 40..120,
             )
 
-            val (rim, _) = sample(0.5f, 0.025f)
+            val rim = bitmap.getPixel(bitmap.width / 2, (bitmap.height * 0.025f).toInt())
             assertTrue(
-                "Top capsule rim must sample the bright band outside its silhouette; " +
-                    "got green=${AndroidColor.green(rim)}",
-                AndroidColor.green(rim) > 180,
+                "Top capsule rim must refract the bright band from outside its silhouette; " +
+                    "got green=${android.graphics.Color.green(rim)}",
+                android.graphics.Color.green(rim) > 180,
             )
         } finally {
-            screenshot.recycle()
+            bitmap.recycle()
         }
     }
 }
