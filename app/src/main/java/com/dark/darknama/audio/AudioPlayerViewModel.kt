@@ -6,6 +6,8 @@ import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.MediaStore
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -58,6 +60,7 @@ data class AudioPlayerUiState(
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val library: List<AudioTrackEntity> = emptyList(),
+    val folderByMediaId: Map<String, String> = emptyMap(),
     val queue: List<AudioQueueEntry> = emptyList(),
     val error: String? = null,
 )
@@ -184,6 +187,72 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             if (music.isEmpty()) return@launch
             dao.replaceAudioQueue(music.map { it.mediaId })
             playQueue(music.first().mediaId, true)
+        }
+    }
+
+    /** Index device audio through MediaStore and retain each file's real relative folder path. */
+    fun scanDeviceMusic() {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            try {
+                val projection = buildList {
+                    add(MediaStore.Audio.Media._ID)
+                    add(MediaStore.Audio.Media.TITLE)
+                    add(MediaStore.Audio.Media.ARTIST)
+                    add(MediaStore.Audio.Media.ALBUM)
+                    add(MediaStore.Audio.Media.DURATION)
+                    add(MediaStore.Audio.Media.ALBUM_ID)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Audio.Media.RELATIVE_PATH)
+                }.toTypedArray()
+                val tracks = mutableListOf<AudioTrackEntity>()
+                val folders = linkedMapOf<String, String>()
+                withContext(Dispatchers.IO) {
+                    app.contentResolver.query(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        projection,
+                        "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                        null,
+                        "${MediaStore.Audio.Media.RELATIVE_PATH} COLLATE NOCASE, ${MediaStore.Audio.Media.TITLE} COLLATE NOCASE"
+                    )?.use { cursor ->
+                        val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                        val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                        val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                        val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                        val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                        val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                        val pathCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                            cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH) else -1
+                        while (cursor.moveToNext()) {
+                            val id = cursor.getLong(idCol)
+                            val uri = Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id.toString())
+                            val mediaId = "music:$id"
+                            val folder = if (pathCol >= 0) cursor.getString(pathCol).orEmpty()
+                                .trimEnd('/').ifBlank { "Music" } else "On device"
+                            folders[mediaId] = folder
+                            val albumId = cursor.getLong(albumIdCol)
+                            tracks += AudioTrackEntity(
+                                mediaId = mediaId,
+                                uri = uri.toString(),
+                                title = cursor.getString(titleCol).orEmpty().ifBlank { "Unknown track" },
+                                artist = cursor.getString(artistCol)?.takeUnless { it == "<unknown>" },
+                                album = cursor.getString(albumCol)?.takeUnless { it == "<unknown>" },
+                                artworkUri = if (albumId > 0) Uri.parse("content://media/external/audio/albumart/$albumId").toString() else null,
+                                durationMs = cursor.getLong(durationCol).takeIf { it > 0L },
+                                sourceType = "MUSIC",
+                                feedKey = null,
+                                episodeKey = null,
+                                addedAtMs = System.currentTimeMillis(),
+                            )
+                        }
+                    }
+                }
+                if (tracks.isNotEmpty()) dao.putAudioTracks(tracks)
+                _state.update { it.copy(folderByMediaId = folders, error = null) }
+            } catch (error: SecurityException) {
+                _state.update { it.copy(error = "Allow audio access to browse music folders.") }
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "Could not scan device music.") }
+            }
         }
     }
 
