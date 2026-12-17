@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android-app-apk:
-    name: Android app APK build
+  android-apks:
+    name: Android app and instrumentation APKs
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -28,42 +28,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Build debug app APK
+      - name: Build app and instrumentation APKs with the same debug key
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew --build-cache --no-daemon :app:assembleDebug
-      - name: Upload app APK
+        run: ./gradlew --build-cache --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Upload app and instrumentation APKs
         uses: actions/upload-artifact@v4
         with:
-          name: darknama-app-apk-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 7
-
-  android-test-apk:
-    name: Android instrumentation APK build
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Build instrumentation APK
-        env:
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew --build-cache --no-daemon :app:assembleDebugAndroidTest
-      - name: Upload instrumentation APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: darknama-instrumentation-apk-${{ github.sha }}
-          path: app/build/outputs/apk/androidTest/debug/*.apk
+          name: darknama-android-apks-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -88,21 +64,16 @@ jobs:
 
   emulator:
     name: Android emulator instrumentation and launch smoke test
-    needs: [android-app-apk, android-test-apk]
+    needs: [android-apks]
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - name: Download app APK
+      - name: Download app and instrumentation APKs
         uses: actions/download-artifact@v4
         with:
-          name: darknama-app-apk-${{ github.sha }}
-          path: ci-apks/app
-      - name: Download instrumentation APK
-        uses: actions/download-artifact@v4
-        with:
-          name: darknama-instrumentation-apk-${{ github.sha }}
-          path: ci-apks/test
+          name: darknama-android-apks-${{ github.sha }}
+          path: ci-apks
       - name: Cache emulator system image
         uses: actions/cache@v4
         with:
