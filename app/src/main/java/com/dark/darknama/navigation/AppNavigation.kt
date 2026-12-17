@@ -21,6 +21,7 @@ import com.dark.darknama.screens.HomeScreen
 import com.dark.darknama.ui.home.HomeBannerViewModel
 import com.dark.darknama.screens.LiveTvScreen
 import com.dark.darknama.screens.MoviesScreen
+import com.dark.darknama.screens.PodcastsScreen
 import com.dark.darknama.screens.SearchScreen
 import com.dark.darknama.screens.SeriesScreen
 import com.dark.darknama.screens.SettingsScreen
@@ -92,6 +93,9 @@ fun AppNavigation(
         } }
         composable(AppScreens.LiveTv.route) { entry -> TvDestination(entry) {
             LiveTvScreen(viewModel = liveTvViewModel, navController = navController)
+        } }
+        composable(AppScreens.Podcasts.route) { entry -> TvDestination(entry) {
+            PodcastsScreen()
         } }
         composable(AppScreens.Settings.route) { entry -> TvDestination(entry) {
             SettingsScreen(onThemeSettingsChanged, onFontSettingsChanged, navController)
