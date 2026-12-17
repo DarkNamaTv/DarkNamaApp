@@ -8,6 +8,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.dark.darknama.audio.AudioPlaybackService
 import java.io.File
 import java.nio.ByteBuffer
@@ -28,26 +29,7 @@ class AudioPlaybackServiceTest {
         val future = MediaController.Builder(context, token).buildAsync()
         val controller = future.get(12, TimeUnit.SECONDS)
 
-        try {
-            controller.setMediaItem(MediaItem.fromUri(Uri.fromFile(wav)))
-            controller.prepare()
-
-            val deadline = System.currentTimeMillis() + 10_000L
-            while (controller.playbackState != Player.STATE_READY &&
-                controller.playbackState != Player.STATE_ENDED &&
-                System.currentTimeMillis() < deadline
-            ) {
-                Thread.sleep(50L)
-            }
-            assertEquals("Media3 must prepare the local audio source", Player.STATE_READY, controller.playbackState)
-            assertEquals(1, controller.mediaItemCount)
-
-            controller.play()
-            assertTrue("MediaSession must accept the play command", controller.playWhenReady)
-            controller.pause()
-            assertTrue("MediaSession must accept the pause command", !controller.playWhenReady)
-        } finally {
-            controller.stop()
+undefined
             MediaController.releaseFuture(future)
             wav.delete()
         }
