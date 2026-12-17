@@ -7,7 +7,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +14,9 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -105,18 +107,22 @@ fun Modifier.liqueedSurface(
     val params = LiqueedSettings.params
     val t = remember(tokens, params) { LiqueedSettings.resolve(tokens, params) }
     val backdrop = if (!overContent && t.sampleBackdrop) LocalLiqueedBackdrop.current else null
-    // A dialog is its own window: its coordinates do not line up with the backdrop, so it falls back.
     val sampling = backdrop != null && backdrop.view === LocalView.current &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         (t.blurStrength > 0f || t.refractionStrength > 0f)
     val surfacePosition = remember { mutableStateOf(Offset.Zero) }
     val renderLayer = if (sampling) rememberGraphicsLayer() else null
+    val stageLayer = if (sampling) rememberGraphicsLayer() else null
 
     val tracked = if (sampling) this.onGloballyPositioned { surfacePosition.value = it.positionInRoot() } else this
     val lifted = if (shadow && !isTv && t.elevation > 0.dp)
         tracked.shadow(t.elevation, shape, ambientColor = t.shadow, spotColor = t.shadow)
     else tracked
-    return lifted.clip(shape).drawWithCache {
+
+    // Do not clip the modifier before recording the padded backdrop crop. An outer clip is
+    // inherited by GraphicsLayer.record and removes the pixels outside the capsule silhouette,
+    // which are exactly the pixels the convex lens must refract.
+    return lifted.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = when (outline) {
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
@@ -140,52 +146,175 @@ fun Modifier.liqueedSurface(
         val rim = Brush.linearGradient(listOf(
             t.highlight.copy(alpha = 0.94f), t.edge.copy(alpha = edgeAlpha),
             Color.White.copy(alpha = 0.20f), t.highlight.copy(alpha = 0.58f)))
-        // The outline is clipped to the shape, so a stroke twice as wide leaves exactly one border width inside.
         val rimStroke = Stroke(width = t.borderWidth.toPx() * 2f)
         val veil = if (overContent) 0.55f else 1f
 
-        // Backdrop pipeline (only while connected): blur, plus edge refraction on Android 13+.
         val blurPx = t.blurStrength * 24.dp.toPx()
-        val refractionPx = t.refractionStrength * 22f
-        val pad = ceil(blurPx * 2f + refractionPx + 4f).toInt()
+        val refractionPx = t.refractionStrength * minOf(size.width, size.height) * 0.24f
+        val margin = ceil(maxOf(refractionPx, 2f) + blurPx * 3f + 4f).toInt()
+        val paddedSize = IntSize(
+            width = size.width.roundToInt() + margin * 2,
+            height = size.height.roundToInt() + margin * 2,
+        )
         val refraction = if (sampling && refractionPx > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             LiqueedRefraction(blurPx) else null
-        val blurEffect = if (sampling && refraction == null && blurPx > 0f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+        val blurEffect = if (sampling && refraction == null && blurPx > 0f)
+            BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
 
         onDrawWithContent {
-            if (renderLayer != null && backdrop != null) {
+            if (renderLayer != null && stageLayer != null && backdrop != null) {
                 val source = backdrop.layer
-                if (source.size != IntSize.Zero) {
-                    // A per-surface layer just a little bigger than the surface keeps the blur cheap.
-                    val width = size.width.roundToInt() + pad * 2
-                    val height = size.height.roundToInt() + pad * 2
-                    val surfaceInBackdrop = surfacePosition.value - backdrop.position
-                    renderLayer.record(this, layoutDirection, IntSize(width, height)) {
-                        translate(left = pad - surfaceInBackdrop.x, top = pad - surfaceInBackdrop.y) {
+                val surfaceInBackdrop = surfacePosition.value - backdrop.position
+                val outside = surfaceInBackdrop.x + size.width < 0f ||
+                    surfaceInBackdrop.y + size.height < 0f ||
+                    surfaceInBackdrop.x > source.size.width ||
+                    surfaceInBackdrop.y > source.size.height
+                if (source.size != IntSize.Zero && !outside) {
+                    val backdropInLayer = Offset(
+                        (margin - surfaceInBackdrop.x).roundToInt().toFloat(),
+                        (margin - surfaceInBackdrop.y).roundToInt().toFloat(),
+                    )
+                    renderLayer.record(this, layoutDirection, paddedSize) {
+                        translate(backdropInLayer.x, backdropInLayer.y) {
                             drawLayer(source)
                         }
                     }
-                    renderLayer.topLeft = IntOffset(-pad, -pad)
+                    renderLayer.topLeft = IntOffset.Zero
+
                     if (refraction != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        refraction.update(pad.toFloat(), pad.toFloat(), size.width, size.height,
-                            cornerPx, refractionPx, (cornerPx * 0.72f).coerceAtLeast(10f))
+                        val sampleMin = Offset(
+                            maxOf(backdropInLayer.x, 0f) + 0.5f,
+                            maxOf(backdropInLayer.y, 0f) + 0.5f,
+                        )
+                        val sampleMax = Offset(
+                            minOf(backdropInLayer.x + source.size.width, paddedSize.width.toFloat()) - 0.5f,
+                            minOf(backdropInLayer.y + source.size.height, paddedSize.height.toFloat()) - 0.5f,
+                        )
+                        refraction.update(
+                            originX = margin.toFloat(),
+                            originY = margin.toFloat(),
+                            width = size.width,
+                            height = size.height,
+                            cornerRadius = cornerPx,
+                            refractionPx = refractionPx,
+                            edgeBandPx = (cornerPx * 0.72f).coerceAtLeast(10f),
+                            sampleMinX = sampleMin.x,
+                            sampleMinY = sampleMin.y,
+                            sampleMaxX = sampleMax.x,
+                            sampleMaxY = sampleMax.y,
+                        )
                         renderLayer.renderEffect = refraction.effect
                     } else {
                         renderLayer.renderEffect = blurEffect
                     }
-                    drawLayer(renderLayer)
+
+                    // RenderEffect output is staged offscreen before the final capsule clip.
+                    // This preserves the padded source outside the shape for edge sampling.
+                    stageLayer.compositingStrategy = CompositingStrategy.Offscreen
+                    stageLayer.record(this, layoutDirection, paddedSize) {
+                        drawLayer(renderLayer)
+                    }
+                    clipPath(path) {
+                        translate(-margin.toFloat(), -margin.toFloat()) {
+                            drawLayer(stageLayer)
+                        }
+                    }
                 }
             }
+
             if (!overContent) {
                 drawPath(path, brush = fill)
                 drawPath(path, brush = sheen)
             }
-            drawContent()
+            clipPath(path) { drawContent() }
             if (overContent) {
                 drawPath(path, brush = fill, alpha = veil)
                 drawPath(path, brush = sheen)
             }
-            drawPath(path, brush = rim, style = rimStroke)
+            clipPath(path) { drawPath(path, brush = rim, style = rimStroke) }
         }
+    }
+}
+
+/**
+ * AGSL lens mapping for the complete rounded-rectangle perimeter. The backdrop crop is padded
+ * and clamped to its real bounds, so rays can sample outside the glass without reading transparent
+ * pixels. The stage layer keeps the outer pixels alive until after the RenderEffect has completed.
+ */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal class LiqueedRefraction(blurPx: Float) {
+    private val shader = android.graphics.RuntimeShader(SOURCE)
+    val effect: androidx.compose.ui.graphics.RenderEffect = run {
+        val bend = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "background")
+        val combined = if (blurPx > 0f) {
+            android.graphics.RenderEffect.createChainEffect(
+                bend,
+                android.graphics.RenderEffect.createBlurEffect(
+                    blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP
+                )
+            )
+        } else bend
+        combined.asComposeRenderEffect()
+    }
+
+    fun update(
+        originX: Float, originY: Float, width: Float, height: Float,
+        cornerRadius: Float, refractionPx: Float, edgeBandPx: Float,
+        sampleMinX: Float, sampleMinY: Float, sampleMaxX: Float, sampleMaxY: Float,
+    ) {
+        shader.setFloatUniform("uSurfaceOrigin", originX, originY)
+        shader.setFloatUniform("uSurfaceSize", width, height)
+        shader.setFloatUniform("uCornerRadius", cornerRadius)
+        shader.setFloatUniform("uRefractionPx", refractionPx)
+        shader.setFloatUniform("uEdgeBandPx", edgeBandPx)
+        shader.setFloatUniform("uSampleMin", sampleMinX, sampleMinY)
+        shader.setFloatUniform("uSampleMax", sampleMaxX, sampleMaxY)
+    }
+
+    private companion object {
+        const val SOURCE = """
+        uniform shader background;
+        uniform float2 uSurfaceOrigin;
+        uniform float2 uSurfaceSize;
+        uniform float2 uSampleMin;
+        uniform float2 uSampleMax;
+        uniform float uCornerRadius;
+        uniform float uRefractionPx;
+        uniform float uEdgeBandPx;
+
+        float2 clampBackdropCoord(float2 point) {
+            return clamp(point, uSampleMin, uSampleMax);
+        }
+
+        float roundedRectDistance(float2 point, float2 halfSize, float radius) {
+            float2 q = abs(point) - (halfSize - float2(radius));
+            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+        }
+
+        float2 roundedRectNormal(float2 point, float2 halfSize, float radius) {
+            float2 q = abs(point) - (halfSize - float2(radius));
+            float2 outside = max(q, 0.0);
+            float outsideLength = length(outside);
+            if (outsideLength > 0.001) return sign(point) * (outside / outsideLength);
+            if (q.x > q.y) return float2(sign(point.x), 0.0);
+            return float2(0.0, sign(point.y));
+        }
+
+        half4 main(float2 fragCoord) {
+            float2 localPoint = fragCoord - (uSurfaceOrigin + uSurfaceSize * 0.5);
+            float2 halfSize = uSurfaceSize * 0.5;
+            float distanceToEdge = roundedRectDistance(localPoint, halfSize, uCornerRadius);
+            float insideDistance = max(-distanceToEdge, 0.0);
+            float edgeBand = max(uEdgeBandPx, 1.0);
+            float edgeWeight = 1.0 - smoothstep(0.0, edgeBand, insideDistance);
+            float2 normal = roundedRectNormal(localPoint, halfSize, uCornerRadius);
+            float bevel = max(edgeBand * 0.45, 1.0);
+            float depth = clamp(insideDistance / bevel, 0.0, 1.0);
+            float lensProfile = (1.0 - depth) * (1.0 - depth);
+            float displacement = uRefractionPx * lensProfile * edgeWeight;
+            float2 samplePoint = clampBackdropCoord(fragCoord + normal * displacement);
+            return background.eval(samplePoint);
+        }
+        """
     }
 }
