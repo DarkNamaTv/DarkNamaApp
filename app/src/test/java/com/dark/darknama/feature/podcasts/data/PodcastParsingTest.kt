@@ -55,6 +55,38 @@ class PodcastParsingTest {
         assertEquals(90L, feed.episodes[1].durationSec)
     }
 
+
+    @Test
+    fun parsesAtomFeedAndEnclosureLinks() {
+        val atom = """<?xml version="1.0"?>
+          <feed xmlns="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+            <id>urn:uuid:show-1</id><title>Atom Show</title><subtitle>Atom description</subtitle>
+            <author><name>Atom Host</name></author>
+            <link rel="alternate" href="https://example.com/show"/><logo>https://example.com/logo.png</logo>
+            <entry><id>urn:uuid:episode-1</id><title>First Atom Episode</title><summary>Episode summary</summary>
+              <published>2024-01-02T10:00:00Z</published><itunes:duration>12:30</itunes:duration>
+              <link rel="enclosure" href="https://example.com/episode.mp3" type="audio/mpeg" length="2048"/>
+            </entry>
+            <entry><title>Web-only entry</title><link rel="alternate" href="https://example.com/web"/></entry>
+          </feed>"""
+        val feed = RssParser.parse(KXmlParser(), atom.byteInputStream())
+        assertEquals("Atom Show", feed.title)
+        assertEquals("Atom description", feed.description)
+        assertEquals("Atom Host", feed.author)
+        assertEquals("https://example.com/show", feed.link)
+        assertEquals("https://example.com/logo.png", feed.imageUrl)
+        assertEquals(1, feed.episodes.size)
+        val episode = feed.episodes.single()
+        assertEquals("urn:uuid:episode-1", episode.guid)
+        assertEquals("First Atom Episode", episode.title)
+        assertEquals("Episode summary", episode.description)
+        assertEquals("https://example.com/episode.mp3", episode.enclosureUrl)
+        assertEquals("audio/mpeg", episode.mimeType)
+        assertEquals(2048L, episode.lengthBytes)
+        assertEquals(750L, episode.durationSec)
+        assertEquals(1704189600000L, episode.publishedMs)
+    }
+
     @Test
     fun durationAndDateEdgeCases() {
         assertEquals(750L, RssParser.parseDuration("12:30"))
