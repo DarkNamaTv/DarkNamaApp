@@ -10,6 +10,7 @@ import com.dark.darknama.utils.SmartTubeChannels
 import com.dark.darknama.utils.SmartTubeRow
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,10 +51,16 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,6 +78,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -102,6 +110,8 @@ import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.ui.home.HomeBannerViewModel
+import com.dark.darknama.audio.AudioPlayerViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dark.darknama.utils.HomeSettings
 import com.dark.darknama.utils.InstalledApps
 import com.dark.darknama.utils.LauncherApp
@@ -127,6 +137,8 @@ import java.util.Locale
 fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewModel) {
     var showLibrary by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val audioPlayer: AudioPlayerViewModel = viewModel()
+    val audioState by audioPlayer.state.collectAsState()
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
@@ -169,7 +181,18 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
             item(key = "home-hero") {
                 Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
-                    HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                    if ((isTv || landscape) && audioState.isPlaying && !audioState.artworkUri.isNullOrBlank()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            AudioArtworkGlowPanel(audioState.artworkUri!!,
+                                modifier = Modifier.width(if (isTv) 250.dp else 190.dp))
+                            Box(Modifier.weight(1f)) {
+                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                            }
+                        }
+                    } else {
+                        HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                    }
                 }
             }
             // SmartTube / YouTube rows, as one movable group.
@@ -757,5 +780,37 @@ private fun LibraryTile(app: LauncherApp, modifier: Modifier, onClick: () -> Uni
         Spacer(Modifier.height(8.dp))
         Text(app.label, color = Color.White, fontSize = 13.sp, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, lineHeight = 16.sp)
+    }
+}
+
+
+@Composable
+private fun AudioArtworkGlowPanel(artworkUri: String, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "audio-art-glow")
+    val pulse by transition.animateFloat(
+        initialValue = 0.18f,
+        targetValue = 0.62f,
+        animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
+        label = "audio-art-glow-pulse",
+    )
+    Box(
+        modifier = modifier.aspectRatio(1f).clip(RoundedCornerShape(30.dp)),
+    ) {
+        AsyncImage(model = artworkUri, contentDescription = null,
+            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(
+            Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent, Color.Black.copy(alpha = 0.72f)))
+        ))
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
+        ))
+        Canvas(Modifier.fillMaxSize()) {
+            val radius = size.minDimension * 0.34f
+            val glow = 0.12f + pulse * 0.24f
+            drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, 0f))
+            drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, 0f))
+            drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, size.height))
+            drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, size.height))
+        }
     }
 }
