@@ -1,0 +1,376 @@
+package com.dark.darknama.audio
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.dark.darknama.feature.podcasts.data.AudioQueueEntity
+import com.dark.darknama.feature.podcasts.data.AudioTrackEntity
+import com.dark.darknama.feature.podcasts.data.PodcastDatabase
+import com.dark.darknama.feature.podcasts.data.PodcastEntity
+import com.dark.darknama.feature.podcasts.data.PodcastEpisodeEntity
+import com.dark.darknama.feature.podcasts.data.PodcastEpisode
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+
+data class AudioQueueEntry(
+    val queueId: Long,
+    val track: AudioTrackEntity,
+)
+
+data class AudioPlayerUiState(
+    val connected: Boolean = false,
+    val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,
+    val currentMediaId: String? = null,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val artworkUri: String? = null,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val speed: Float = 1f,
+    val volume: Float = 1f,
+    val shuffle: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val library: List<AudioTrackEntity> = emptyList(),
+    val queue: List<AudioQueueEntry> = emptyList(),
+    val error: String? = null,
+)
+
+class AudioPlayerViewModel(application: Application) : AndroidViewModel(application) {
+    private val dao = PodcastDatabase.get(application).podcastDao()
+    private val preferences = application.getSharedPreferences("audio_player", Application.MODE_PRIVATE)
+    private var controller: MediaController? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private val _state = MutableStateFlow(AudioPlayerUiState())
+    val state: StateFlow<AudioPlayerUiState> = _state.asStateFlow()
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = updatePlaybackState()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = updatePlaybackState()
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlaybackState()
+        override fun onPlaybackStateChanged(playbackState: Int) = updatePlaybackState()
+    }
+
+    init {
+        viewModelScope.launch {
+            dao.observeAudioLibrary().collect { tracks ->
+                _state.update { it.copy(library = tracks) }
+            }
+        }
+        viewModelScope.launch {
+            dao.observeAudioQueue().collect { rows ->
+                val entries = rows.mapNotNull { row ->
+                    dao.audioTrack(row.mediaId)?.let { AudioQueueEntry(row.queueId, it) }
+                }
+                _state.update { it.copy(queue = entries) }
+            }
+        }
+        connect()
+        viewModelScope.launch {
+            while (isActive) {
+                updatePlaybackState()
+                delay(500)
+            }
+        }
+    }
+
+    private fun connect() {
+        val app = getApplication<Application>()
+        val token = SessionToken(app, ComponentName(app, AudioPlaybackService::class.java))
+        val future = MediaController.Builder(app, token).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            try {
+                val connected = future.get()
+                controller = connected
+                connected.addListener(playerListener)
+                _state.update { it.copy(connected = true, error = null) }
+                restoreQueue()
+                updatePlaybackState()
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "Audio service unavailable") }
+            }
+        }, ContextCompat.getMainExecutor(app))
+    }
+
+    private fun restoreQueue() {
+        viewModelScope.launch {
+            val rows = dao.audioQueue()
+            if (rows.isEmpty()) return@launch
+            val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
+            if (tracks.isEmpty()) return@launch
+            val savedId = preferences.getString("current_media_id", null)
+            val index = tracks.indexOfFirst { it.mediaId == savedId }.coerceAtLeast(0)
+            val position = preferences.getLong("position_ms", 0L).coerceAtLeast(0L)
+            val player = controller ?: return@launch
+            player.setMediaItems(tracks.map(::mediaItem), index, position)
+            player.prepare()
+        }
+    }
+
+    fun playPodcastEpisode(
+        episode: PodcastEpisodeEntity,
+        show: PodcastEntity,
+        followingEpisodes: List<PodcastEpisodeEntity> = listOf(episode),
+    ) {
+        viewModelScope.launch {
+            val tracks = followingEpisodes.map { item ->
+                AudioTrackEntity(
+                    mediaId = "podcast:${item.episodeKey}",
+                    uri = item.enclosureUrl,
+                    title = item.title,
+                    artist = show.author ?: show.title,
+                    album = show.title,
+                    artworkUri = item.imageUrl ?: show.imageUrl,
+                    durationMs = item.durationSec?.times(1000L),
+                    sourceType = "PODCAST",
+                    feedKey = show.feedKey,
+                    episodeKey = item.episodeKey,
+                    addedAtMs = System.currentTimeMillis(),
+                )
+            }
+            dao.putAudioTracks(tracks)
+            dao.replaceAudioQueue(tracks.map { it.mediaId })
+            playQueue(tracks.firstOrNull { it.episodeKey == episode.episodeKey }?.mediaId, true)
+        }
+    }
+
+    fun playLibraryTrack(track: AudioTrackEntity) {
+        viewModelScope.launch {
+            val music = _state.value.library.filter { it.sourceType == "MUSIC" }
+            val ordered = (listOf(track) + music.filter { it.mediaId != track.mediaId }).distinctBy { it.mediaId }
+            dao.putAudioTracks(ordered)
+            dao.replaceAudioQueue(ordered.map { it.mediaId })
+            playQueue(track.mediaId, true)
+        }
+    }
+
+    fun playAllMusic() {
+        viewModelScope.launch {
+            val music = _state.value.library.filter { it.sourceType == "MUSIC" }
+            if (music.isEmpty()) return@launch
+            dao.replaceAudioQueue(music.map { it.mediaId })
+            playQueue(music.first().mediaId, true)
+        }
+    }
+
+    fun importLocalFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            _state.update { it.copy(error = null) }
+            try {
+                val imported = withContext(Dispatchers.IO) { uris.mapNotNull(::readLocalTrack) }
+                if (imported.isEmpty()) {
+                    _state.update { it.copy(error = "No readable audio files were selected") }
+                    return@launch
+                }
+                dao.putAudioTracks(imported)
+                imported.forEach { dao.enqueueAudioTrack(it.mediaId) }
+                playQueue(imported.first().mediaId, true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "Could not import audio files") }
+            }
+        }
+    }
+
+    private fun readLocalTrack(uri: Uri): AudioTrackEntity? {
+        val app = getApplication<Application>()
+        try {
+            app.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
+            // Some document providers grant a transient URI only; still allow this session to play it.
+        } catch (_: IllegalArgumentException) {
+        }
+
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(app, uri)
+            val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Audio track"
+            val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                ?.takeIf(String::isNotBlank) ?: name.substringBeforeLast('.', name)
+            val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                ?.takeIf(String::isNotBlank)
+                ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
+                    ?.takeIf(String::isNotBlank)
+            val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            val artwork = retriever.embeddedPicture?.let { bytes ->
+                val directory = File(app.filesDir, "audio_art").apply { mkdirs() }
+                val file = File(directory, "${sha256(uri.toString())}.jpg")
+                if (!file.exists()) file.writeBytes(bytes)
+                Uri.fromFile(file).toString()
+            }
+            AudioTrackEntity(
+                mediaId = "music:${sha256(uri.toString())}",
+                uri = uri.toString(),
+                title = title,
+                artist = artist,
+                album = album,
+                artworkUri = artwork,
+                durationMs = duration,
+                sourceType = "MUSIC",
+                feedKey = null,
+                episodeKey = null,
+                addedAtMs = System.currentTimeMillis(),
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? =
+        getApplication<Application>().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+
+    private suspend fun playQueue(mediaId: String?, autoplay: Boolean) {
+        val player = controller ?: return
+        val rows = dao.audioQueue()
+        val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
+        if (tracks.isEmpty()) return
+        val index = tracks.indexOfFirst { it.mediaId == mediaId }.coerceAtLeast(0)
+        player.setMediaItems(tracks.map(::mediaItem), index, 0L)
+        player.prepare()
+        if (autoplay) player.play()
+        updatePlaybackState()
+    }
+
+    private fun mediaItem(track: AudioTrackEntity): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(track.title)
+            .setArtist(track.artist)
+            .setAlbumTitle(track.album)
+            .setArtworkUri(track.artworkUri?.let(Uri::parse))
+            .build()
+        return MediaItem.Builder()
+            .setMediaId(track.mediaId)
+            .setUri(track.uri)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    fun togglePlayPause() {
+        controller?.let { if (it.isPlaying) it.pause() else it.play() }
+    }
+
+    fun skipNext() { controller?.seekToNextMediaItem() }
+    fun skipPrevious() {
+        controller?.let {
+            if (it.currentPosition > 3_000L) it.seekTo(0L) else it.seekToPreviousMediaItem()
+        }
+    }
+    fun seekTo(positionMs: Long) { controller?.seekTo(positionMs.coerceAtLeast(0L)) }
+    fun setSpeed(speed: Float) {
+        controller?.setPlaybackParameters(PlaybackParameters(speed.coerceIn(0.5f, 3f)))
+    }
+    fun toggleShuffle() {
+        controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    }
+    fun cycleRepeat() {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+    fun setVolume(value: Float) { controller?.volume = value.coerceIn(0f, 1f) }
+
+    fun removeQueueItem(queueId: Long) {
+        viewModelScope.launch {
+            val currentId = controller?.currentMediaItem?.mediaId
+            dao.removeAudioQueueItem(queueId)
+            playQueue(currentId, false)
+        }
+    }
+
+    fun clearQueue() {
+        viewModelScope.launch {
+            dao.clearAudioQueue()
+            controller?.clearMediaItems()
+            updatePlaybackState()
+        }
+    }
+
+    private fun updatePlaybackState() {
+        val player = controller
+        if (player == null) {
+            _state.update { it.copy(connected = false) }
+            return
+        }
+        val item = player.currentMediaItem
+        val metadata = item?.mediaMetadata
+        val position = player.currentPosition.coerceAtLeast(0L)
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        _state.update {
+            it.copy(
+                connected = true,
+                isPlaying = player.isPlaying,
+                isBuffering = player.playbackState == Player.STATE_BUFFERING,
+                currentMediaId = item?.mediaId,
+                title = metadata?.title?.toString().orEmpty(),
+                artist = metadata?.artist?.toString().orEmpty(),
+                album = metadata?.albumTitle?.toString().orEmpty(),
+                artworkUri = metadata?.artworkUri?.toString(),
+                positionMs = position,
+                durationMs = duration,
+                speed = player.playbackParameters.speed,
+                volume = player.volume,
+                shuffle = player.shuffleModeEnabled,
+                repeatMode = player.repeatMode,
+            )
+        }
+        if (item != null) {
+            preferences.edit()
+                .putString("current_media_id", item.mediaId)
+                .putLong("position_ms", position)
+                .apply()
+        }
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    override fun onCleared() {
+        controller?.removeListener(playerListener)
+        controllerFuture?.let(MediaController::releaseFuture)
+        controller = null
+        super.onCleared()
+    }
+}
