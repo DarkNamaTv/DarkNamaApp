@@ -525,7 +525,6 @@
     <string name="audio_nothing_playing">چیزی در حال پخش نیست</string>
     <string name="audio_choose_track">یک اپیزود پادکست انتخاب کنید یا موسیقی وارد کنید.</string>
     <string name="audio_connecting">در حال اتصال به موتور پخش…</string>
-    <string name="color_white">سفید</string>
     <string name="audio_title">صوت</string>
     <string name="audio_subtitle">موسیقی و پادکست</string>
     <string name="audio_music">موسیقی</string>
