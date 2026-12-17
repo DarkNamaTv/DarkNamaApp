@@ -1,6 +1,5 @@
 package com.dark.darknama.ui.theme
 
-import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,7 +19,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,19 +43,15 @@ class LiqueedBackdropPipelineTest {
                     Canvas(Modifier.fillMaxSize()) {
                         var y = 0
                         while (y < size.height) {
-                            var x = 0
-                            while (x < size.width) {
-                                drawRect(
-                                    color = Color(
-                                        red = 0.10f,
-                                        green = if ((y / 8) % 3 == 0) 1f else 0f,
-                                        blue = 0.25f,
-                                    ),
-                                    topLeft = Offset(x.toFloat(), y.toFloat()),
-                                    size = Size(8f, 8f),
-                                )
-                                x += 8
-                            }
+                            drawRect(
+                                color = Color(
+                                    red = 0.10f,
+                                    green = if ((y / 8) % 3 == 0) 1f else 0f,
+                                    blue = 0.25f,
+                                ),
+                                topLeft = Offset(0f, y.toFloat()),
+                                size = Size(size.width, 8f),
+                            )
                             y += 8
                         }
                     }
@@ -71,7 +64,7 @@ class LiqueedBackdropPipelineTest {
                         Modifier.offset { IntOffset(120, 420) }
                             .size(240.dp, 120.dp)
                             .onGloballyPositioned {
-                                surfaceOrigin = it.positionInWindow()
+                                surfaceOrigin = it.positionInRoot()
                                 surfaceSize = Size(it.size.width.toFloat(), it.size.height.toFloat())
                             }
                             .liqueedSurface(
