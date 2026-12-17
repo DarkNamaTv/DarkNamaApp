@@ -1,0 +1,500 @@
+{
+ "version": 1,
+ "description": "Language-neutral merge vectors shared by the Kotlin client and the TypeScript backend. record = {hlc, deleted, payload}.",
+ "cases": [
+  {
+   "name": "PROGRESS newer wins",
+   "policy": "PROGRESS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "incoming": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   }
+  },
+  {
+   "name": "PROGRESS older ignored",
+   "policy": "PROGRESS",
+   "local": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   }
+  },
+  {
+   "name": "PROGRESS counter breaks tie",
+   "policy": "PROGRESS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": false,
+    "payload": "b"
+   }
+  },
+  {
+   "name": "PROGRESS device id breaks tie",
+   "policy": "PROGRESS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-b",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0000-b",
+    "deleted": false,
+    "payload": "b"
+   }
+  },
+  {
+   "name": "PROGRESS tombstone newer wins",
+   "policy": "PROGRESS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "incoming": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "expected": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   }
+  },
+  {
+   "name": "PROGRESS re-create after tombstone",
+   "policy": "PROGRESS",
+   "local": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "incoming": {
+    "hlc": "0000000000400-0000-a",
+    "deleted": false,
+    "payload": "back"
+   },
+   "expected": {
+    "hlc": "0000000000400-0000-a",
+    "deleted": false,
+    "payload": "back"
+   }
+  },
+  {
+   "name": "FIELD_LWW newer wins",
+   "policy": "FIELD_LWW",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "incoming": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   }
+  },
+  {
+   "name": "FIELD_LWW older ignored",
+   "policy": "FIELD_LWW",
+   "local": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   }
+  },
+  {
+   "name": "FIELD_LWW counter breaks tie",
+   "policy": "FIELD_LWW",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": false,
+    "payload": "b"
+   }
+  },
+  {
+   "name": "FIELD_LWW device id breaks tie",
+   "policy": "FIELD_LWW",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-b",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0000-b",
+    "deleted": false,
+    "payload": "b"
+   }
+  },
+  {
+   "name": "FIELD_LWW tombstone newer wins",
+   "policy": "FIELD_LWW",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "incoming": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "expected": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   }
+  },
+  {
+   "name": "FIELD_LWW re-create after tombstone",
+   "policy": "FIELD_LWW",
+   "local": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "incoming": {
+    "hlc": "0000000000400-0000-a",
+    "deleted": false,
+    "payload": "back"
+   },
+   "expected": {
+    "hlc": "0000000000400-0000-a",
+    "deleted": false,
+    "payload": "back"
+   }
+  },
+  {
+   "name": "POSITION newer wins",
+   "policy": "POSITION",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "incoming": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   }
+  },
+  {
+   "name": "POSITION older ignored",
+   "policy": "POSITION",
+   "local": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "new"
+   }
+  },
+  {
+   "name": "POSITION counter breaks tie",
+   "policy": "POSITION",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": false,
+    "payload": "b"
+   }
+  },
+  {
+   "name": "POSITION device id breaks tie",
+   "policy": "POSITION",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-b",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0000-b",
+    "deleted": false,
+    "payload": "b"
+   }
+  },
+  {
+   "name": "POSITION tombstone newer wins",
+   "policy": "POSITION",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "old"
+   },
+   "incoming": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "expected": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   }
+  },
+  {
+   "name": "POSITION re-create after tombstone",
+   "policy": "POSITION",
+   "local": {
+    "hlc": "0000000000300-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "incoming": {
+    "hlc": "0000000000400-0000-a",
+    "deleted": false,
+    "payload": "back"
+   },
+   "expected": {
+    "hlc": "0000000000400-0000-a",
+    "deleted": false,
+    "payload": "back"
+   }
+  },
+  {
+   "name": "ADD_WINS add vs concurrent remove (same ms)",
+   "policy": "ADD_WINS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "incoming": {
+    "hlc": "0000000000100-0001-b",
+    "deleted": false,
+    "payload": "x"
+   },
+   "expected": {
+    "hlc": "0000000000100-0001-b",
+    "deleted": false,
+    "payload": "x"
+   }
+  },
+  {
+   "name": "ADD_WINS add kept when remove arrives second",
+   "policy": "ADD_WINS",
+   "local": {
+    "hlc": "0000000000100-0001-b",
+    "deleted": false,
+    "payload": "x"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "expected": {
+    "hlc": "0000000000100-0001-b",
+    "deleted": false,
+    "payload": "x"
+   }
+  },
+  {
+   "name": "ADD_WINS later remove wins",
+   "policy": "ADD_WINS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "x"
+   },
+   "incoming": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": true,
+    "payload": null
+   }
+  },
+  {
+   "name": "ADD_WINS later add wins",
+   "policy": "ADD_WINS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "incoming": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "x"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "x"
+   }
+  },
+  {
+   "name": "ADD_WINS earlier add ignored",
+   "policy": "ADD_WINS",
+   "local": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": true,
+    "payload": null
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "x"
+   },
+   "expected": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": true,
+    "payload": null
+   }
+  },
+  {
+   "name": "APPEND_ONLY keeps first",
+   "policy": "APPEND_ONLY",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "b"
+   },
+   "expected": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   }
+  },
+  {
+   "name": "APPEND_ONLY earlier replaces",
+   "policy": "APPEND_ONLY",
+   "local": {
+    "hlc": "0000000000200-0000-a",
+    "deleted": false,
+    "payload": "b"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "expected": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   }
+  },
+  {
+   "name": "APPEND_ONLY replay is a no-op",
+   "policy": "APPEND_ONLY",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   },
+   "expected": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "a"
+   }
+  }
+ ]
+}
