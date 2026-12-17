@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -190,7 +191,7 @@ fun Modifier.liqueedSurface(
                             minOf(backdropInLayer.x + source.size.width, paddedSize.width.toFloat()) - 0.5f,
                             minOf(backdropInLayer.y + source.size.height, paddedSize.height.toFloat()) - 0.5f,
                         )
-                        refraction.update(
+                        renderLayer.renderEffect = refraction.createEffect(
                             originX = margin.toFloat(),
                             originY = margin.toFloat(),
                             width = size.width,
@@ -203,7 +204,6 @@ fun Modifier.liqueedSurface(
                             sampleMaxX = sampleMax.x,
                             sampleMaxY = sampleMax.y,
                         )
-                        renderLayer.renderEffect = refraction.effect
                     } else {
                         renderLayer.renderEffect = blurEffect
                     }
@@ -242,9 +242,27 @@ fun Modifier.liqueedSurface(
  * pixels. The stage layer keeps the outer pixels alive until after the RenderEffect has completed.
  */
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class LiqueedRefraction(blurPx: Float) {
+internal class LiqueedRefraction(private val blurPx: Float) {
     private val shader = android.graphics.RuntimeShader(SOURCE)
-    val effect: androidx.compose.ui.graphics.RenderEffect = run {
+
+    /**
+     * RuntimeShader uniforms are snapshotted when RenderEffect is created on Android.
+     * Always set every uniform first and then create a fresh effect; mutating the shader
+     * after effect creation does not update an already attached RenderEffect.
+     */
+    fun createEffect(
+        originX: Float, originY: Float, width: Float, height: Float,
+        cornerRadius: Float, refractionPx: Float, edgeBandPx: Float,
+        sampleMinX: Float, sampleMinY: Float, sampleMaxX: Float, sampleMaxY: Float,
+    ): androidx.compose.ui.graphics.RenderEffect {
+        shader.setFloatUniform("uSurfaceOrigin", originX, originY)
+        shader.setFloatUniform("uSurfaceSize", width, height)
+        shader.setFloatUniform("uCornerRadius", cornerRadius)
+        shader.setFloatUniform("uRefractionPx", refractionPx)
+        shader.setFloatUniform("uEdgeBandPx", edgeBandPx)
+        shader.setFloatUniform("uSampleMin", sampleMinX, sampleMinY)
+        shader.setFloatUniform("uSampleMax", sampleMaxX, sampleMaxY)
+
         val bend = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "background")
         val combined = if (blurPx > 0f) {
             android.graphics.RenderEffect.createChainEffect(
@@ -254,21 +272,7 @@ internal class LiqueedRefraction(blurPx: Float) {
                 )
             )
         } else bend
-        combined.asComposeRenderEffect()
-    }
-
-    fun update(
-        originX: Float, originY: Float, width: Float, height: Float,
-        cornerRadius: Float, refractionPx: Float, edgeBandPx: Float,
-        sampleMinX: Float, sampleMinY: Float, sampleMaxX: Float, sampleMaxY: Float,
-    ) {
-        shader.setFloatUniform("uSurfaceOrigin", originX, originY)
-        shader.setFloatUniform("uSurfaceSize", width, height)
-        shader.setFloatUniform("uCornerRadius", cornerRadius)
-        shader.setFloatUniform("uRefractionPx", refractionPx)
-        shader.setFloatUniform("uEdgeBandPx", edgeBandPx)
-        shader.setFloatUniform("uSampleMin", sampleMinX, sampleMinY)
-        shader.setFloatUniform("uSampleMax", sampleMaxX, sampleMaxY)
+        return combined.asComposeRenderEffect()
     }
 
     private companion object {
@@ -306,12 +310,12 @@ internal class LiqueedRefraction(blurPx: Float) {
             float distanceToEdge = roundedRectDistance(localPoint, halfSize, uCornerRadius);
             float insideDistance = max(-distanceToEdge, 0.0);
             float edgeBand = max(uEdgeBandPx, 1.0);
-            float edgeWeight = 1.0 - smoothstep(0.0, edgeBand, insideDistance);
             float2 normal = roundedRectNormal(localPoint, halfSize, uCornerRadius);
             float bevel = max(edgeBand * 0.45, 1.0);
             float depth = clamp(insideDistance / bevel, 0.0, 1.0);
             float lensProfile = (1.0 - depth) * (1.0 - depth);
-            float displacement = uRefractionPx * lensProfile * edgeWeight;
+            float displacement = uRefractionPx * lensProfile *
+                (1.0 - smoothstep(0.0, edgeBand, insideDistance));
             float2 samplePoint = clampBackdropCoord(fragCoord + normal * displacement);
             return background.eval(samplePoint);
         }
