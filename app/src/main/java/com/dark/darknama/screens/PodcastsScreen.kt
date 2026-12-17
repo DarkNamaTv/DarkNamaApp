@@ -104,8 +104,8 @@ fun PodcastsScreen(
             Icon(Icons.Default.Podcasts, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(30.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Audio", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                Text("Music and podcasts", style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.audio_subtitle), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -118,11 +118,11 @@ fun PodcastsScreen(
                 LiqueedButton(
                     onClick = { section = AudioSection.MUSIC },
                     modifier = Modifier.weight(1f),
-                ) { Text("Music", color = Color.White) }
+                ) { Text(stringResource(R.string.audio_music), color = Color.White) }
                 LiqueedButton(
                     onClick = { section = AudioSection.PODCAST },
                     modifier = Modifier.weight(1f),
-                ) { Text("Podcast", color = Color.White) }
+                ) { Text(stringResource(R.string.audio_podcast), color = Color.White) }
             }
         }
 
@@ -135,13 +135,13 @@ fun PodcastsScreen(
             )
         } else if (section == AudioSection.MUSIC) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("On this device", style = MaterialTheme.typography.titleLarge,
+                Text(stringResource(R.string.audio_on_device), style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 LiqueedButton(onClick = {
                     if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED)
                         audioPlayer.scanDeviceMusic()
                     else scanPermission.launch(permission)
-                }) { Text("Scan folders", color = Color.White) }
+                }) { Text(stringResource(R.string.audio_scan_folders), color = Color.White) }
                 LiqueedButton(onClick = audioPlayer::playAllMusic,
                     enabled = audioState.library.any { it.sourceType == "MUSIC" }) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
@@ -149,14 +149,14 @@ fun PodcastsScreen(
                 }
             }
             val music = audioState.library.filter { it.sourceType == "MUSIC" }
-            val folders = music.groupBy { audioState.folderByMediaId[it.mediaId] ?: "Imported audio" }
+            val folders = music.groupBy { audioState.folderByMediaId[it.mediaId] ?: stringResource(R.string.audio_imported_folder) }
                 .toSortedMap(String.CASE_INSENSITIVE_ORDER)
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (folders.isEmpty()) {
                     item {
                         EmptyPodcastState(
-                            title = "No music found",
-                            subtitle = "Allow audio access to browse your device folders, or import files from the player.",
+                            title = stringResource(R.string.audio_no_music),
+                            subtitle = stringResource(R.string.audio_folder_access_hint),
                         )
                     }
                 }
@@ -216,12 +216,12 @@ fun PodcastsScreen(
                         )
                     }
                 }
-                item { SectionHeading("Recommended", state.results.size) }
+                item { SectionHeading(stringResource(R.string.podcasts_recommended), state.results.size) }
                 if (state.results.isEmpty()) {
                     item {
                         EmptyPodcastState(
-                            title = "Discover podcasts",
-                            subtitle = "Search for a show or choose a category below to explore recommendations.",
+                            title = stringResource(R.string.podcasts_discover),
+                            subtitle = stringResource(R.string.podcasts_discover_hint),
                         )
                     }
                 } else {
@@ -236,19 +236,25 @@ fun PodcastsScreen(
                         )
                     }
                 }
-                item { SectionHeading("Categories", 8) }
+                item { SectionHeading(stringResource(R.string.podcasts_categories), 8) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            listOf("Technology", "Comedy", "News", "Education"),
-                            listOf("Society & Culture", "True Crime", "Health", "Business"),
+                            listOf(stringResource(R.string.podcast_category_technology) to "Technology",
+                            stringResource(R.string.podcast_category_comedy) to "Comedy",
+                            stringResource(R.string.podcast_category_news) to "News",
+                            stringResource(R.string.podcast_category_education) to "Education"),
+                            listOf(stringResource(R.string.podcast_category_society) to "Society & Culture",
+                                stringResource(R.string.podcast_category_true_crime) to "True Crime",
+                                stringResource(R.string.podcast_category_health) to "Health",
+                                stringResource(R.string.podcast_category_business) to "Business"),
                         ).forEachIndexed { rowIndex, row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { category ->
+                                row.forEach { (label, query) ->
                                     LiqueedButton(onClick = {
-                                        viewModel.setQuery(category)
+                                        viewModel.setQuery(query)
                                         viewModel.search()
-                                    }) { Text(category, color = Color.White) }
+                                    }) { Text(label, color = Color.White) }
                                 }
                             }
                         }
