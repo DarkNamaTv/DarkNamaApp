@@ -163,6 +163,7 @@ fun Modifier.liqueedSurface(
             BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
 
         onDrawWithContent {
+            val contentScope = this
             if (renderLayer != null && stageLayer != null && backdrop != null) {
                 val source = backdrop.layer
                 val surfaceInBackdrop = surfacePosition.value - backdrop.position
@@ -226,7 +227,7 @@ fun Modifier.liqueedSurface(
                 drawPath(path, brush = fill)
                 drawPath(path, brush = sheen)
             }
-            clipPath(path) { drawContent() }
+            clipPath(path) { contentScope.drawContent() }
             if (overContent) {
                 drawPath(path, brush = fill, alpha = veil)
                 drawPath(path, brush = sheen)
