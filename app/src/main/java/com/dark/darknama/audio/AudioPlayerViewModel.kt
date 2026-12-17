@@ -293,6 +293,12 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             .build()
     }
 
+    /** Append the current item to the shared queue if it is not already queued. */
+    fun addCurrentToQueue() {
+        val mediaId = _state.value.currentMediaId ?: return
+        viewModelScope.launch { dao.enqueueAudioTrack(mediaId) }
+    }
+
     fun playQueuedTrack(mediaId: String) {
         viewModelScope.launch { playQueue(mediaId, true) }
     }
