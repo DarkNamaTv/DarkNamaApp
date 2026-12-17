@@ -86,8 +86,119 @@ data class PodcastPlaylistEpisodeEntity(
     val addedAtMs: Long,
 )
 
+@Entity(tableName = "audio_library", indices = [Index("sourceType"), Index("artist")])
+data class AudioTrackEntity(
+    @PrimaryKey val mediaId: String,
+    val uri: String,
+    val title: String,
+    val artist: String?,
+    val album: String?,
+    val artworkUri: String?,
+    val durationMs: Long?,
+    /** MUSIC for local files, PODCAST for RSS episodes. */
+    val sourceType: String,
+    val feedKey: String?,
+    val episodeKey: String?,
+    val addedAtMs: Long,
+)
+
+@Entity(tableName = "audio_queue", indices = [Index(value = ["position"], unique = true)])
+data class AudioQueueEntity(
+    @PrimaryKey(autoGenerate = true) val queueId: Long = 0,
+    val mediaId: String,
+    val position: Int,
+    val addedAtMs: Long,
+)
+
+@Entity(tableName = "audio_playlists", indices = [Index("title")])
+data class AudioPlaylistEntity(
+    @PrimaryKey val playlistId: String,
+    val title: String,
+    val createdAtMs: Long,
+    val updatedAtMs: Long,
+)
+
+@Entity(tableName = "audio_playlist_tracks", primaryKeys = ["playlistId", "mediaId"])
+data class AudioPlaylistTrackEntity(
+    val playlistId: String,
+    val mediaId: String,
+    val position: Int,
+    val addedAtMs: Long,
+)
+
 @Dao
 interface PodcastDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAudioTrack(track: AudioTrackEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAudioTracks(tracks: List<AudioTrackEntity>)
+
+    @Query("SELECT * FROM audio_library ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE")
+    fun observeAudioLibrary(): Flow<List<AudioTrackEntity>>
+
+    @Query("SELECT * FROM audio_library WHERE mediaId = :mediaId LIMIT 1")
+    suspend fun audioTrack(mediaId: String): AudioTrackEntity?
+
+    @Query("SELECT * FROM audio_queue ORDER BY position")
+    fun observeAudioQueue(): Flow<List<AudioQueueEntity>>
+
+    @Query("SELECT * FROM audio_queue ORDER BY position")
+    suspend fun audioQueue(): List<AudioQueueEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM audio_queue WHERE mediaId = :mediaId)")
+    suspend fun isAudioQueued(mediaId: String): Boolean
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM audio_queue")
+    suspend fun nextAudioQueuePosition(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAudioQueueItem(item: AudioQueueEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAudioQueueItems(items: List<AudioQueueEntity>)
+
+    @Query("DELETE FROM audio_queue")
+    suspend fun clearAudioQueue()
+
+    @Query("DELETE FROM audio_queue WHERE queueId = :queueId")
+    suspend fun removeAudioQueueItem(queueId: Long)
+
+    @Transaction
+    suspend fun enqueueAudioTrack(mediaId: String) {
+        if (!isAudioQueued(mediaId)) {
+            insertAudioQueueItem(
+                AudioQueueEntity(
+                    mediaId = mediaId,
+                    position = nextAudioQueuePosition(),
+                    addedAtMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
+    @Transaction
+    suspend fun replaceAudioQueue(mediaIds: List<String>) {
+        clearAudioQueue()
+        if (mediaIds.isNotEmpty()) {
+            insertAudioQueueItems(mediaIds.distinct().mapIndexed { index, mediaId ->
+                AudioQueueEntity(mediaId = mediaId, position = index, addedAtMs = System.currentTimeMillis())
+            })
+        }
+    }
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAudioPlaylist(playlist: AudioPlaylistEntity)
+
+    @Query("SELECT * FROM audio_playlists ORDER BY updatedAtMs DESC")
+    fun observeAudioPlaylists(): Flow<List<AudioPlaylistEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAudioPlaylistTrack(track: AudioPlaylistTrackEntity)
+
+    @Query("SELECT * FROM audio_playlist_tracks WHERE playlistId = :playlistId ORDER BY position")
+    fun observeAudioPlaylistTracks(playlistId: String): Flow<List<AudioPlaylistTrackEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putPodcast(podcast: PodcastEntity)
 
@@ -209,6 +320,47 @@ abstract class PodcastDatabase : RoomDatabase() {
     abstract fun podcastDao(): PodcastDao
 
     companion object {
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS audio_library (
+                    mediaId TEXT NOT NULL PRIMARY KEY,
+                    uri TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    artist TEXT,
+                    album TEXT,
+                    artworkUri TEXT,
+                    durationMs INTEGER,
+                    sourceType TEXT NOT NULL,
+                    feedKey TEXT,
+                    episodeKey TEXT,
+                    addedAtMs INTEGER NOT NULL
+                )""".trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_audio_library_sourceType ON audio_library(sourceType)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_audio_library_artist ON audio_library(artist)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS audio_queue (
+                    queueId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    mediaId TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    addedAtMs INTEGER NOT NULL
+                )""".trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_audio_queue_position ON audio_queue(position)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS audio_playlists (
+                    playlistId TEXT NOT NULL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    createdAtMs INTEGER NOT NULL,
+                    updatedAtMs INTEGER NOT NULL
+                )""".trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_audio_playlists_title ON audio_playlists(title)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS audio_playlist_tracks (
+                    playlistId TEXT NOT NULL,
+                    mediaId TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    addedAtMs INTEGER NOT NULL,
+                    PRIMARY KEY(playlistId, mediaId)
+                )""".trimIndent())
+            }
+        }
+
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("DROP INDEX IF EXISTS index_podcast_episodes_feedKey_guid")
@@ -222,7 +374,7 @@ abstract class PodcastDatabase : RoomDatabase() {
                 context.applicationContext,
                 PodcastDatabase::class.java,
                 "podcasts.db",
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
     }
 }
