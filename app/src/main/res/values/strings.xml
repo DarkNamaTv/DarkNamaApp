@@ -507,4 +507,5 @@
     <string name="podcasts_added">Added</string>
     <string name="podcasts_add">Follow</string>
     <string name="podcasts_remove">Remove</string>
+    <string name="podcasts_refresh">Refresh</string>
 </resources>
