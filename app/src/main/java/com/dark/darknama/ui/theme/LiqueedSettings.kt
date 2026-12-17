@@ -20,9 +20,13 @@ data class LiqueedParams(
     /** Connect the backdrop provider: glass samples the wallpaper (live blur and refraction). */
     val backdrop: Boolean = true,
     val preset: LiqueedPreset = LiqueedPreset.DEFAULT,
-    val blur: Float = 0.22f,
-    val refraction: Float = 0.35f,
-    val opacity: Float = 0.20f,
+    val blur: Float = 0.05f,
+    val refraction: Float = 1.0f,
+    val opacity: Float = 0.05f,
+    val dispersion: Float = 1.0f,
+    val opticalThickness: Float = 1.0f,
+    val perimeterLens: Float = 1.0f,
+    val swirl: Float = 0.35f,
     /** Rim (border) width in dp. */
     val rim: Float = 1f,
     /** Shadow depth, as a multiple of each surface's own elevation. */
@@ -40,6 +44,10 @@ object LiqueedSettings {
     const val BLUR_MAX = 1f
     const val REFRACTION_MAX = 1f
     const val OPACITY_MAX = 0.8f
+    const val DISPERSION_MAX = 1f
+    const val OPTICAL_THICKNESS_MAX = 1f
+    const val PERIMETER_LENS_MAX = 1f
+    const val SWIRL_MAX = 1f
     const val RIM_MIN = 0.5f
     const val RIM_MAX = 3f
     const val SHADOW_MAX = 2f
@@ -63,6 +71,10 @@ object LiqueedSettings {
                 blur = prefs.getFloat("blur", d.blur).coerceIn(0f, BLUR_MAX),
                 refraction = prefs.getFloat("refraction", d.refraction).coerceIn(0f, REFRACTION_MAX),
                 opacity = prefs.getFloat("opacity", d.opacity).coerceIn(0f, OPACITY_MAX),
+                dispersion = prefs.getFloat("dispersion", d.dispersion).coerceIn(0f, DISPERSION_MAX),
+                opticalThickness = prefs.getFloat("opticalThickness", d.opticalThickness).coerceIn(0f, OPTICAL_THICKNESS_MAX),
+                perimeterLens = prefs.getFloat("perimeterLens", d.perimeterLens).coerceIn(0f, PERIMETER_LENS_MAX),
+                swirl = prefs.getFloat("swirl", d.swirl).coerceIn(0f, SWIRL_MAX),
                 rim = prefs.getFloat("rim", d.rim).coerceIn(RIM_MIN, RIM_MAX),
                 shadow = prefs.getFloat("shadow", d.shadow).coerceIn(0f, SHADOW_MAX))
         }
@@ -76,7 +88,9 @@ object LiqueedSettings {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("backdrop", next.backdrop).putBoolean("backdrop_optical_v2", next.backdrop).putString("preset", next.preset.name)
             .putFloat("blur", next.blur).putFloat("refraction", next.refraction)
-            .putFloat("opacity", next.opacity).putFloat("rim", next.rim)
+            .putFloat("opacity", next.opacity).putFloat("dispersion", next.dispersion)
+            .putFloat("opticalThickness", next.opticalThickness).putFloat("perimeterLens", next.perimeterLens)
+            .putFloat("swirl", next.swirl).putFloat("rim", next.rim)
             .putFloat("shadow", next.shadow).apply()
     }
 
@@ -84,7 +98,9 @@ object LiqueedSettings {
     fun selectPreset(context: Context, preset: LiqueedPreset) = update(context) {
         val t = preset.tokens
         it.copy(preset = preset, blur = t.blurStrength, refraction = t.refractionStrength,
-            opacity = t.surfaceAlpha, rim = 1f, shadow = 1f)
+            opacity = t.surfaceAlpha, dispersion = t.chromaticAberration,
+            opticalThickness = t.opticalThickness, perimeterLens = t.perimeterLensStrength,
+            swirl = t.swirl, rim = 1f, shadow = 1f)
     }
 
     /** Back to Liqueed's defaults; the backdrop connection is left as it is. */
@@ -105,7 +121,11 @@ object LiqueedSettings {
             shadow = if (recolor) palette.shadow else t.shadow,
             blurStrength = scaled(t.blurStrength, p.blur, base.blurStrength),
             refractionStrength = scaled(t.refractionStrength, p.refraction, base.refractionStrength),
-            surfaceAlpha = scaled(t.surfaceAlpha, p.opacity, base.surfaceAlpha),
+            surfaceAlpha = p.opacity.coerceIn(0f, 1f),
+            chromaticAberration = p.dispersion,
+            opticalThickness = p.opticalThickness,
+            perimeterLensStrength = p.perimeterLens,
+            swirl = p.swirl,
             borderWidth = t.borderWidth * p.rim,
             elevation = t.elevation * p.shadow)
     }
