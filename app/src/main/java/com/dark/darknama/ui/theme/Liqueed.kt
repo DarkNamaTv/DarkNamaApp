@@ -204,7 +204,7 @@ fun Modifier.liqueedSurface(
                             height = size.height,
                             cornerRadius = cornerPx,
                             refractionPx = refractionPx,
-                            chromaticPx = t.chromaticAberration * minOf(size.width, size.height) * 0.10f,
+                            chromaticPx = (t.chromaticAberration * minOf(size.width, size.height) * 0.10f).coerceAtMost(2.5f),
                             opticalThickness = t.opticalThickness,
                             perimeterLens = t.perimeterLensStrength,
                             swirl = t.swirl,
