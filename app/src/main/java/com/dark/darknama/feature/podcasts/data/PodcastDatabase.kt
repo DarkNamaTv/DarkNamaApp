@@ -312,8 +312,12 @@ interface PodcastDao {
         PodcastQueueEntity::class,
         PodcastPlaylistEntity::class,
         PodcastPlaylistEpisodeEntity::class,
+        AudioTrackEntity::class,
+        AudioQueueEntity::class,
+        AudioPlaylistEntity::class,
+        AudioPlaylistTrackEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class PodcastDatabase : RoomDatabase() {
