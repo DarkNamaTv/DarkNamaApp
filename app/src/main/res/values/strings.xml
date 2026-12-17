@@ -526,4 +526,25 @@
     <string name="audio_choose_track">Choose a podcast episode or import music.</string>
     <string name="audio_connecting">Connecting to audio engine…</string>
     <string name="color_white">White</string>
+    <string name="audio_title">Audio</string>
+    <string name="audio_subtitle">Music and podcasts</string>
+    <string name="audio_music">Music</string>
+    <string name="audio_podcast">Podcast</string>
+    <string name="audio_on_device">On this device</string>
+    <string name="audio_scan_folders">Scan folders</string>
+    <string name="audio_no_music">No music found</string>
+    <string name="audio_folder_access_hint">Allow audio access to browse your device folders, or import files from the player.</string>
+    <string name="audio_imported_folder">Imported audio</string>
+    <string name="podcasts_recommended">Recommended</string>
+    <string name="podcasts_categories">Categories</string>
+    <string name="podcasts_discover">Discover podcasts</string>
+    <string name="podcasts_discover_hint">Search for a show or choose a category below to explore recommendations.</string>
+    <string name="podcast_category_technology">Technology</string>
+    <string name="podcast_category_comedy">Comedy</string>
+    <string name="podcast_category_news">News</string>
+    <string name="podcast_category_education">Education</string>
+    <string name="podcast_category_society">Society & Culture</string>
+    <string name="podcast_category_true_crime">True Crime</string>
+    <string name="podcast_category_health">Health</string>
+    <string name="podcast_category_business">Business</string>
 </resources>
