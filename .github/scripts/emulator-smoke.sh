@@ -4,8 +4,8 @@ set -Eeuo pipefail
 echo "Downloaded APK files:"
 find ci-apks -type f -name '*.apk' -print
 
-APP_APK="$(find ci-apks/app -type f -name '*.apk' ! -iname '*androidtest*' -print -quit)"
-TEST_APK="$(find ci-apks/test -type f -name '*.apk' -print -quit)"
+APP_APK="$(find ci-apks/debug -type f -name '*.apk' ! -iname '*androidtest*' -print -quit)"
+TEST_APK="$(find ci-apks/androidTest/debug -type f -name '*.apk' -print -quit)"
 if [[ -z "$APP_APK" || -z "$TEST_APK" ]]; then
   echo "Required APK missing: app=$APP_APK test=$TEST_APK"
   exit 1
