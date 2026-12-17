@@ -1,4 +1,4 @@
--- DarkNama platform backend: initial D1 schema (draft, not yet applied to any database).
+-- DarkNama platform backend: initial D1 schema.
 CREATE TABLE users (
   id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, display_name TEXT,
   deleted_at INTEGER
@@ -12,8 +12,9 @@ CREATE TABLE passkeys (
   public_key BLOB NOT NULL, sign_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
 );
 CREATE TABLE devices (
-  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), name TEXT, platform TEXT,
-  last_op_seq INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_seen_at INTEGER
+  user_id TEXT NOT NULL REFERENCES users(id), id TEXT NOT NULL, name TEXT, platform TEXT,
+  last_op_seq INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_seen_at INTEGER,
+  PRIMARY KEY (user_id, id)
 );
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY, family_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),

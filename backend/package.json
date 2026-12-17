@@ -1,0 +1,10 @@
+{
+  "name": "darknama-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "build": "esbuild src/index.ts --bundle --format=esm --target=es2022 --outfile=dist/worker.js"
+  },
+  "devDependencies": { "esbuild": "0.24.0" }
+}
