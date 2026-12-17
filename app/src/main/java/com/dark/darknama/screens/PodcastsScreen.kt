@@ -19,6 +19,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,10 @@ import com.dark.darknama.R
 import com.dark.darknama.feature.podcasts.data.FeedKey
 import com.dark.darknama.feature.podcasts.data.PodcastEntity
 import com.dark.darknama.feature.podcasts.data.PodcastSearchResult
+import com.dark.darknama.feature.podcasts.data.PodcastEpisodeEntity
+import com.dark.darknama.navigation.AppScreens
+import androidx.navigation.NavHostController
+import com.dark.darknama.audio.AudioPlayerViewModel
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.ui.podcasts.PodcastViewModel
 import com.dark.darknama.ui.theme.Liqueed
@@ -49,7 +56,11 @@ import com.dark.darknama.ui.theme.liqueedSurface
 import com.dark.darknama.ui.theme.Button as LiqueedButton
 
 @Composable
-fun PodcastsScreen(viewModel: PodcastViewModel = viewModel()) {
+fun PodcastsScreen(
+    navController: NavHostController,
+    viewModel: PodcastViewModel = viewModel(),
+    audioPlayer: AudioPlayerViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsState()
     val subscribedUrls = state.subscriptions.map { FeedKey.normalizeUrl(it.feedUrl) }.toSet()
 
@@ -60,15 +71,20 @@ fun PodcastsScreen(viewModel: PodcastViewModel = viewModel()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Default.Podcasts, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(30.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.podcasts_title), style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.podcasts_subtitle), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            LiqueedButton(onClick = { navController.navigate(AppScreens.AudioPlayer.route) }) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.audio_player_title))
+            }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (state.selectedShow == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::setQuery,
@@ -102,7 +118,17 @@ fun PodcastsScreen(viewModel: PodcastViewModel = viewModel()) {
             Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
 
-        LazyColumn(
+        if (state.selectedShow != null) {
+            PodcastEpisodesPanel(
+                show = state.selectedShow,
+                episodes = state.episodes,
+                onBack = viewModel::closeShow,
+                onPlay = { episode ->
+                    audioPlayer.playPodcastEpisode(episode, state.selectedShow, state.episodes)
+                    navController.navigate(AppScreens.AudioPlayer.route)
+                },
+            )
+        } else LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -124,6 +150,7 @@ fun PodcastsScreen(viewModel: PodcastViewModel = viewModel()) {
                     SubscriptionCard(
                         show,
                         loading = state.busyFeedUrl == show.feedUrl,
+                        onOpen = { viewModel.openShow(show) },
                         onRefresh = { viewModel.refresh(show) },
                         onRemove = { viewModel.unsubscribe(show.feedKey) },
                     )
@@ -150,6 +177,65 @@ fun PodcastsScreen(viewModel: PodcastViewModel = viewModel()) {
             }
         }
     }
+}
+
+@Composable
+private fun PodcastEpisodesPanel(
+    show: PodcastEntity,
+    episodes: List<PodcastEpisodeEntity>,
+    onBack: () -> Unit,
+    onPlay: (PodcastEpisodeEntity) -> Unit,
+) {
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiqueedButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = null)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(show.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.podcasts_episode_count, episodes.size),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LiqueedButton(onClick = { episodes.firstOrNull()?.let(onPlay) }, enabled = episodes.isNotEmpty()) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.audio_play_all))
+            }
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(episodes, key = { it.episodeKey }) { episode ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .liqueedSurface(RoundedCornerShape(18.dp), Liqueed.Control)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(episode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            listOfNotNull(
+                                episode.publishedMs?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) },
+                                episode.durationSec?.let { formatAudioDuration(it * 1000L) },
+                            ).joinToString(" • "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    LiqueedButton(onClick = { onPlay(episode) }) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.audio_play))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatAudioDuration(durationMs: Long): String {
+    val total = (durationMs / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(total / 60L, total % 60L)
 }
 
 @Composable
@@ -230,6 +316,7 @@ private fun SearchResultCard(
 private fun SubscriptionCard(
     show: PodcastEntity,
     loading: Boolean,
+    onOpen: () -> Unit,
     onRefresh: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -246,7 +333,8 @@ private fun SubscriptionCard(
             modifier = Modifier.size(68.dp).clip(RoundedCornerShape(15.dp)),
             contentScale = ContentScale.Crop,
         )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f).clickable(onClick = onOpen),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(show.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             show.author?.let {
