@@ -84,6 +84,27 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun refresh(show: PodcastEntity) {
+        viewModelScope.launch {
+            _state.update { it.copy(busyFeedUrl = show.feedUrl, error = null, message = null) }
+            try {
+                val resolvedKey = repository.refreshFeed(show.feedUrl)
+                dao.moveSubscription(
+                    show.feedKey,
+                    com.dark.darknama.feature.podcasts.data.PodcastSubscriptionEntity(
+                        resolvedKey,
+                        System.currentTimeMillis(),
+                    ),
+                )
+                _state.update { it.copy(busyFeedUrl = null, message = "Podcast feed refreshed.") }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(busyFeedUrl = null, error = error.message ?: "Could not refresh feed") }
+            }
+        }
+    }
+
     fun unsubscribe(feedKey: String) {
         viewModelScope.launch {
             try {
