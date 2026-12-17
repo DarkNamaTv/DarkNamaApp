@@ -197,6 +197,9 @@ class PodcastRepository(
                         ?: throw IOException("Podcast feed redirect has no Location")
                     val next = url.resolve(location)
                         ?: throw IOException("Podcast feed redirect URL is invalid")
+                    if (url.isHttps && next.scheme != "https") {
+                        throw IOException("HTTPS podcast feeds cannot redirect to HTTP")
+                    }
                     url = validateFeedUrl(next.toString())
                     return@use
                 }
