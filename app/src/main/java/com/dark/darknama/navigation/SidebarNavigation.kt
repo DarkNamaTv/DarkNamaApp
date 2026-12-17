@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -34,6 +37,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +45,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -53,6 +58,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.dark.darknama.audio.AudioPlayerViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.dark.darknama.components.tvFocusBorder
@@ -84,7 +92,7 @@ fun SidebarNavigation(
         containerColor = if (liquid) Color.Transparent else chromeContainerColor(),
         header = { Spacer(Modifier.height(8.dp)) }
     ) {
-        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppScreens.sidebarScreens.forEach { screen ->
                 val selected = selectedSection == screen
@@ -148,6 +156,35 @@ fun SidebarNavigation(
                         indicatorColor = Color.Transparent)
                 )
             }
+        }
+        MiniAudioRailCapsule()
+    }
+}
+
+@Composable
+private fun MiniAudioRailCapsule() {
+    val player: AudioPlayerViewModel = viewModel()
+    val state by player.state.collectAsState()
+    if (state.currentMediaId == null) return
+    Row(
+        modifier = Modifier.width(96.dp).padding(horizontal = 4.dp)
+            .liqueedSurface(RoundedCornerShape(22.dp), Liqueed.Frosted)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (state.artworkUri.isNullOrBlank()) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        } else {
+            AsyncImage(model = state.artworkUri, contentDescription = null,
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+        }
+        IconButton(onClick = player::togglePlayPause, modifier = Modifier.size(34.dp)) {
+            Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }
 }
