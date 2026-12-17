@@ -291,7 +291,7 @@ private fun ColumnScope.PodcastEpisodesPanel(
     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LiqueedButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = null)
+                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(show.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
@@ -300,7 +300,7 @@ private fun ColumnScope.PodcastEpisodesPanel(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             LiqueedButton(onClick = { episodes.firstOrNull()?.let(onPlay) }, enabled = episodes.isNotEmpty()) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.audio_play_all), color = Color.White)
             }
