@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subtitles
@@ -65,6 +66,13 @@ sealed class AppScreens(
         route = "podcasts",
         resourceId = R.string.podcasts_title,
         icon = Icons.Default.Podcasts
+    )
+
+    data object AudioPlayer : AppScreens(
+        route = "audio_player",
+        resourceId = R.string.audio_player_title,
+        icon = Icons.Default.MusicNote,
+        showBottomBar = false
     )
 
     // Phone: header gear. TV: header gear or the dedicated sidebar item.
@@ -160,7 +168,7 @@ sealed class AppScreens(
             route == Home.route -> Home
             route == Series.route || route?.startsWith("single_series/") == true -> Series
             route == LiveTv.route -> LiveTv
-            route == Podcasts.route -> Podcasts
+            route == Podcasts.route || route == AudioPlayer.route -> Podcasts
             route == Search.route || route?.startsWith("country/") == true -> Search
             route == Favorites.route -> Favorites
             route == Settings.route || route == About.route || route?.startsWith("settings/") == true -> Settings
