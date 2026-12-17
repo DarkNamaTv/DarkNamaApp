@@ -56,6 +56,7 @@ object RssParser {
         var inItem = false
         var inEntry = false
         var inChannelImage = false
+        var inFeedAuthor = false
         var iGuid = ""
         var iTitle = ""
         var iDesc = ""
@@ -122,11 +123,10 @@ object RssParser {
                         if (inItem || inEntry) { if (iDesc.isEmpty()) iDesc = v }
                         else if (description.isEmpty()) description = v
                     }
-                    name == "author" && parser.prefix == "itunes" && !inItem && !inEntry -> author = readText(parser)
-                    name == "name" && parser.parentName(parserDepth = 1) == "author" -> {
-                        val v = readText(parser)
-                        if (inEntry && author == null) author = v
+                    name == "author" && !inItem && !inEntry -> {
+                        if (parser.prefix == "itunes") author = readText(parser) else inFeedAuthor = true
                     }
+                    name == "name" && inFeedAuthor -> author = readText(parser)
                     name == "language" && !inItem && !inEntry -> language = readText(parser)
                     name == "url" && inChannelImage -> if (rssImage == null) rssImage = readText(parser)
                     name == "logo" && !inItem && !inEntry -> image = readText(parser)
@@ -140,6 +140,7 @@ object RssParser {
             } else if (event == XmlPullParser.END_TAG) {
                 when (parser.name) {
                     "image" -> if (!inItem && !inEntry) inChannelImage = false
+                    "author" -> inFeedAuthor = false
                     "item" -> if (inItem) {
                         inItem = false
                         appendEpisode(episodes, iGuid, iTitle, iDesc, encUrl, encType, encLen, iDur, iPub, iImage)
