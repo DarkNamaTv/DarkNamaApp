@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subtitles
@@ -58,6 +59,12 @@ sealed class AppScreens(
         route = "live_tv",
         resourceId = R.string.live_tv,
         icon = Icons.Default.LiveTv
+    )
+
+    data object Podcasts : AppScreens(
+        route = "podcasts",
+        resourceId = R.string.podcasts_title,
+        icon = Icons.Default.Podcasts
     )
 
     // Phone: header gear. TV: header gear or the dedicated sidebar item.
@@ -142,7 +149,7 @@ sealed class AppScreens(
 
     companion object {
         // The phone bar stays unchanged; TV can also navigate directly to Settings.
-        val screens = listOf(Movies, Series, LiveTv, Search, Favorites)
+        val screens = listOf(Movies, Series, LiveTv, Search, Podcasts, Favorites)
         val sidebarScreens = listOf(Home) + screens + Settings
 
         /** Phone bottom bar: Home first, then the sections. */
@@ -153,6 +160,7 @@ sealed class AppScreens(
             route == Home.route -> Home
             route == Series.route || route?.startsWith("single_series/") == true -> Series
             route == LiveTv.route -> LiveTv
+            route == Podcasts.route -> Podcasts
             route == Search.route || route?.startsWith("country/") == true -> Search
             route == Favorites.route -> Favorites
             route == Settings.route || route == About.route || route?.startsWith("settings/") == true -> Settings
