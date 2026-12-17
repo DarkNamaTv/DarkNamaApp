@@ -118,6 +118,18 @@ interface PodcastDao {
     @Query("DELETE FROM podcast_subscriptions WHERE feedKey = :feedKey")
     suspend fun removeSubscription(feedKey: String)
 
+    @Query("DELETE FROM podcast_shows WHERE feedKey = :feedKey")
+    suspend fun removePodcast(feedKey: String)
+
+    @Transaction
+    suspend fun moveSubscription(oldKey: String, newSubscription: PodcastSubscriptionEntity) {
+        if (oldKey != newSubscription.feedKey) {
+            removeSubscription(oldKey)
+            removePodcast(oldKey)
+        }
+        putSubscription(newSubscription)
+    }
+
     @Query("SELECT EXISTS(SELECT 1 FROM podcast_subscriptions WHERE feedKey = :feedKey)")
     suspend fun isSubscribed(feedKey: String): Boolean
 
