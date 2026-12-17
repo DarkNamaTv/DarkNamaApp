@@ -156,14 +156,15 @@ interface PodcastDao {
 
     @Transaction
     suspend fun enqueueEpisode(episodeKey: String) {
-        removeQueuedEpisode(episodeKey)
-        insertQueueItem(
-            PodcastQueueEntity(
-                episodeKey = episodeKey,
-                position = nextQueuePosition(),
-                addedAtMs = System.currentTimeMillis(),
-            ),
-        )
+        if (!isQueued(episodeKey)) {
+            insertQueueItem(
+                PodcastQueueEntity(
+                    episodeKey = episodeKey,
+                    position = nextQueuePosition(),
+                    addedAtMs = System.currentTimeMillis(),
+                ),
+            )
+        }
     }
 
     @Query("DELETE FROM podcast_queue WHERE queueId = :queueId")
