@@ -494,4 +494,17 @@
     <string name="liqueed_preview_button">Button</string>
     <string name="liqueed_device_api">Android %1$s (API %2$d)</string>
     <string name="liqueed_sharp_hint">Blur and refraction show best over a sharp wallpaper: lower "Wallpaper blur" in Theme settings.</string>
+    <string name="podcasts_title">Podcasts</string>
+    <string name="podcasts_subtitle">Discover and follow podcasts</string>
+    <string name="podcasts_search_label">Search podcasts</string>
+    <string name="podcasts_search_hint">Name, topic or creator</string>
+    <string name="podcasts_search">Search</string>
+    <string name="podcasts_library">Your library</string>
+    <string name="podcasts_library_empty_title">No subscriptions yet</string>
+    <string name="podcasts_library_empty_hint">Search above to discover and follow a podcast.</string>
+    <string name="podcasts_results">Search results</string>
+    <string name="podcasts_episode_count">%1$d episodes</string>
+    <string name="podcasts_added">Added</string>
+    <string name="podcasts_add">Follow</string>
+    <string name="podcasts_remove">Remove</string>
 </resources>
