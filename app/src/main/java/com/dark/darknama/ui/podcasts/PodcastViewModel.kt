@@ -66,8 +66,8 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(query = value, error = null, message = null) }
     }
 
-    fun search() {
-        val term = _state.value.query.trim()
+    fun search(query: String = _state.value.query) {
+        val term = query.trim()
         if (term.isEmpty()) return
         viewModelScope.launch {
             _state.update { it.copy(isSearching = true, error = null, message = null) }
