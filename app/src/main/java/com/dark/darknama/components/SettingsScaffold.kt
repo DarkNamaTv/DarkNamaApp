@@ -222,14 +222,8 @@ fun SettingsOptionRow(
         modifier = Modifier.tvFocusItem(focusKey ?: "settings-option-$label")
             .fillMaxWidth()
             .tvBringIntoViewOnFocus()
-            .settingsFocusBorder(isFocused, RoundedCornerShape(10.dp))
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (isFocused)
-                    MaterialTheme.colorScheme.surfaceVariant
-                else
-                    Color.Transparent
-            )
+            .settingsFocusBorder(isFocused, RoundedCornerShape(18.dp))
+            .liqueedSurface(RoundedCornerShape(18.dp), if (isFocused) Liqueed.Frosted else Liqueed.Control)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
