@@ -23,6 +23,7 @@ import com.dark.darknama.screens.LiveTvScreen
 import com.dark.darknama.screens.MoviesScreen
 import com.dark.darknama.screens.PodcastsScreen
 import com.dark.darknama.screens.AudioPlayerScreen
+import com.dark.darknama.audio.AudioPlayerViewModel
 import com.dark.darknama.screens.SearchScreen
 import com.dark.darknama.screens.SeriesScreen
 import com.dark.darknama.screens.SettingsScreen
@@ -62,6 +63,7 @@ fun AppNavigation(
     val countryViewModel = viewModel<CountryViewModel>()
     val liveTvViewModel = viewModel<LiveTvViewModel>()
     val bannerViewModel = viewModel<HomeBannerViewModel>()
+    val audioPlayerViewModel = viewModel<AudioPlayerViewModel>()
 
     NavHost(
         navController = navController,
@@ -96,10 +98,10 @@ fun AppNavigation(
             LiveTvScreen(viewModel = liveTvViewModel, navController = navController)
         } }
         composable(AppScreens.Podcasts.route) { entry -> TvDestination(entry) {
-            PodcastsScreen(navController = navController)
+            PodcastsScreen(navController = navController, audioPlayer = audioPlayerViewModel)
         } }
         composable(AppScreens.AudioPlayer.route) { entry -> TvDestination(entry) {
-            AudioPlayerScreen(onBack = { navController.popBackStack() })
+            AudioPlayerScreen(onBack = { navController.popBackStack() }, viewModel = audioPlayerViewModel)
         } }
         composable(AppScreens.Settings.route) { entry -> TvDestination(entry) {
             SettingsScreen(onThemeSettingsChanged, onFontSettingsChanged, navController)
