@@ -206,13 +206,16 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 }.toTypedArray()
                 val tracks = mutableListOf<AudioTrackEntity>()
                 val folders = linkedMapOf<String, String>()
+                val sortOrder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                    "${MediaStore.Audio.Media.RELATIVE_PATH} COLLATE NOCASE, ${MediaStore.Audio.Media.TITLE} COLLATE NOCASE"
+                else "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE"
                 withContext(Dispatchers.IO) {
                     app.contentResolver.query(
                         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                         projection,
                         "${MediaStore.Audio.Media.IS_MUSIC} != 0",
                         null,
-                        "${MediaStore.Audio.Media.RELATIVE_PATH} COLLATE NOCASE, ${MediaStore.Audio.Media.TITLE} COLLATE NOCASE"
+                        sortOrder
                     )?.use { cursor ->
                         val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                         val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
