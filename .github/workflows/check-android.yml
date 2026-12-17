@@ -127,9 +127,7 @@ jobs:
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash -lc 'set -euo pipefail; echo "Downloaded APK files:"; find ci-apks -type f -name "*.apk" -print; APP_APK="$(find ci-apks/app -type f -name "*.apk" ! -iname "*androidtest*" -print -quit)"; TEST_APK="$(find ci-apks/test -type f -name "*.apk" -print -quit)"; test -n "$APP_APK" && test -n "$TEST_APK" || { echo "Required APK missing: app=$APP_APK test=$TEST_APK"; exit 1; }; adb install -r "$APP_APK"; adb install -r "$TEST_APK"; TEST_OUTPUT="$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"; printf "%s
-" "$TEST_OUTPUT"; printf "%s
-" "$TEST_OUTPUT" | grep -Eq "OK ([0-9]+ tests?)"; adb shell am force-stop com.dark.darknama; adb shell monkey -p com.dark.darknama 1; for attempt in $(seq 1 15); do if adb shell pidof com.dark.darknama >/dev/null 2>&1; then echo APP_LAUNCH_SMOKE_TEST=PASS; exit 0; fi; sleep 1; done; echo APP_LAUNCH_SMOKE_TEST=FAIL; adb logcat -d -t 2000; exit 1'
+          script: bash .github/scripts/emulator-smoke.sh
 
   backend:
     name: Backend tests and Worker build
