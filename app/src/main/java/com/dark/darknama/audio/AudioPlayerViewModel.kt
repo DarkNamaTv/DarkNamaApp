@@ -67,6 +67,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val preferences = application.getSharedPreferences("audio_player", Application.MODE_PRIVATE)
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var pendingStart: Pair<String?, Boolean>? = null
     private val _state = MutableStateFlow(AudioPlayerUiState())
     val state: StateFlow<AudioPlayerUiState> = _state.asStateFlow()
 
@@ -111,27 +112,33 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 controller = connected
                 connected.addListener(playerListener)
                 _state.update { it.copy(connected = true, error = null) }
-                restoreQueue()
-                updatePlaybackState()
+                viewModelScope.launch {
+                    val pending = pendingStart
+                    if (pending != null) {
+                        pendingStart = null
+                        playQueue(pending.first, pending.second)
+                    } else {
+                        restoreQueue()
+                    }
+                    updatePlaybackState()
+                }
             } catch (error: Exception) {
                 _state.update { it.copy(error = error.message ?: "Audio service unavailable") }
             }
         }, ContextCompat.getMainExecutor(app))
     }
 
-    private fun restoreQueue() {
-        viewModelScope.launch {
-            val rows = dao.audioQueue()
-            if (rows.isEmpty()) return@launch
-            val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
-            if (tracks.isEmpty()) return@launch
-            val savedId = preferences.getString("current_media_id", null)
-            val index = tracks.indexOfFirst { it.mediaId == savedId }.coerceAtLeast(0)
-            val position = preferences.getLong("position_ms", 0L).coerceAtLeast(0L)
-            val player = controller ?: return@launch
-            player.setMediaItems(tracks.map(::mediaItem), index, position)
-            player.prepare()
-        }
+    private suspend fun restoreQueue() {
+        val rows = dao.audioQueue()
+        if (rows.isEmpty()) return
+        val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
+        if (tracks.isEmpty()) return
+        val savedId = preferences.getString("current_media_id", null)
+        val index = tracks.indexOfFirst { it.mediaId == savedId }.coerceAtLeast(0)
+        val position = preferences.getLong("position_ms", 0L).coerceAtLeast(0L)
+        val player = controller ?: return
+        player.setMediaItems(tracks.map(::mediaItem), index, position)
+        player.prepare()
     }
 
     fun playPodcastEpisode(
@@ -258,7 +265,10 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
 
     private suspend fun playQueue(mediaId: String?, autoplay: Boolean) {
-        val player = controller ?: return
+        val player = controller ?: run {
+            pendingStart = mediaId to autoplay
+            return
+        }
         val rows = dao.audioQueue()
         val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
         if (tracks.isEmpty()) return
