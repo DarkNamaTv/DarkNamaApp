@@ -121,7 +121,12 @@ fun PodcastsScreen(viewModel: PodcastViewModel = viewModel()) {
                 }
             } else {
                 items(state.subscriptions, key = { "subscription-${it.feedKey}" }) { show ->
-                    SubscriptionCard(show, onRemove = { viewModel.unsubscribe(show.feedKey) })
+                    SubscriptionCard(
+                        show,
+                        loading = state.busyFeedUrl == show.feedUrl,
+                        onRefresh = { viewModel.refresh(show) },
+                        onRemove = { viewModel.unsubscribe(show.feedKey) },
+                    )
                 }
             }
 
@@ -222,7 +227,12 @@ private fun SearchResultCard(
 }
 
 @Composable
-private fun SubscriptionCard(show: PodcastEntity, onRemove: () -> Unit) {
+private fun SubscriptionCard(
+    show: PodcastEntity,
+    loading: Boolean,
+    onRefresh: () -> Unit,
+    onRemove: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth()
             .liqueedSurface(RoundedCornerShape(22.dp), Liqueed.Control)
@@ -247,8 +257,14 @@ private fun SubscriptionCard(show: PodcastEntity, onRemove: () -> Unit) {
             Text(stringResource(R.string.podcasts_episode_count, show.episodeCount),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        LiqueedButton(onClick = onRemove) {
-            Text(stringResource(R.string.podcasts_remove))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LiqueedButton(onClick = onRefresh, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.podcasts_refresh))
+            }
+            LiqueedButton(onClick = onRemove, enabled = !loading) {
+                Text(stringResource(R.string.podcasts_remove))
+            }
         }
     }
 }
