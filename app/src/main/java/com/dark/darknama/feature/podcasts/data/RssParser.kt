@@ -36,7 +36,7 @@ object RssParser {
     }
 
     fun parse(parser: XmlPullParser, input: InputStream): PodcastFeed {
-        parser.setFeature(XmlPullParser.FEATURE_PROCESSING_NAMESPACES, true)
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
         parser.setInput(input, null)
         var title = ""; var author: String? = null; var description = ""; var image: String? = null
         var link: String? = null; var language: String? = null; var pGuid: String? = null; var newUrl: String? = null
