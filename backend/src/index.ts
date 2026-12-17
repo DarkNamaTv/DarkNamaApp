@@ -2,8 +2,6 @@ import { HttpError, json } from "./util.ts";
 import { loginWithGoogle, logout, refresh, requireAuth, type Env } from "./auth.ts";
 import { PROTOCOL_VERSION, sync } from "./sync.ts";
 
-const TOMBSTONE_DAYS = 90;
-
 async function readJson(req: Request): Promise<any> {
   const text = await req.text();
   if (text.length > 512 * 1024) throw new HttpError(413, "body_too_large");
@@ -50,6 +48,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   const dm = /^\/v1\/devices\/([^/]+)$/.exec(p);
   if (dm && m === "DELETE") {
+    if (dm[1] === auth.deviceId) throw new HttpError(400, "cannot_remove_current_device");
     await env.DB.batch([
       env.DB.prepare("UPDATE sessions SET revoked_at=? WHERE user_id=? AND device_id=? AND revoked_at IS NULL").bind(Date.now(), auth.userId, dm[1]),
       env.DB.prepare("DELETE FROM devices WHERE user_id=? AND id=?").bind(auth.userId, dm[1]),
@@ -57,6 +56,21 @@ async function route(req: Request, env: Env): Promise<Response> {
     return json({ ok: true });
   }
   if (p === "/v1/sync" && m === "POST") return json(await sync(env, auth, await readJson(req)));
+  if (p === "/v1/sync/status" && m === "GET") {
+    const [device, counter] = await Promise.all([
+      env.DB.prepare("SELECT last_op_seq, last_seen_at FROM devices WHERE user_id=? AND id=?")
+        .bind(auth.userId, auth.deviceId).first<{ last_op_seq: number; last_seen_at: number | null }>(),
+      env.DB.prepare("SELECT seq FROM user_counters WHERE user_id=?")
+        .bind(auth.userId).first<{ seq: number }>(),
+    ]);
+    if (!device) throw new HttpError(403, "unknown_device");
+    return json({
+      device_id: auth.deviceId,
+      device_op_seq: device.last_op_seq,
+      server_cursor: counter?.seq ?? 0,
+      last_seen_at: device.last_seen_at,
+    });
+  }
 
   throw new HttpError(404, "not_found");
 }
@@ -70,11 +84,10 @@ export default {
       return json({ error: "internal" }, 500);
     }
   },
-  /** Daily cleanup: drop old tombstones, expired sessions and pairing codes. */
+  /** Daily cleanup: remove expired sessions and pairing codes; retain tombstones for offline devices. */
   async scheduled(_ev: unknown, env: Env): Promise<void> {
     const now = Date.now();
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM entities WHERE deleted=1 AND hlc < ?").bind(String(now - TOMBSTONE_DAYS * 86400000).padStart(13, "0")),
       env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now),
       env.DB.prepare("DELETE FROM device_codes WHERE expires_at < ?").bind(now),
     ]);

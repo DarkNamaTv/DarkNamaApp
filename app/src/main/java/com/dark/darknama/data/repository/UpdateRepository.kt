@@ -24,7 +24,7 @@ class UpdateRepository(
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build(),
-    private val releaseUrl: String = "https://api.github.com/repos/DarknamaTv/DarkNamaApp/releases/latest"
+    private val releaseUrl: String = "https://api.github.com/repos/Magickamy/DarkNamaR/releases/latest"
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 

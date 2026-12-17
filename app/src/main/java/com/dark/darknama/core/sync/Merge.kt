@@ -33,7 +33,7 @@ object Merge {
     /**
      * Pure, commutative and idempotent: merging the same set of records in any order gives the same result.
      * - PROGRESS / FIELD_LWW / POSITION: highest HLC wins.
-     * - ADD_WINS: highest HLC wins, but an add beats a removal that has the same wall time (concurrent).
+     * - ADD_WINS: same-wall-time changes from different devices favor adds; same-device order wins.
      * - APPEND_ONLY: the lowest HLC is kept, so replays and duplicates change nothing.
      */
     fun merge(policy: ConflictPolicy, local: SyncRecord?, incoming: SyncRecord): SyncRecord {
@@ -42,7 +42,8 @@ object Merge {
             ConflictPolicy.PROGRESS, ConflictPolicy.FIELD_LWW, ConflictPolicy.POSITION ->
                 if (incoming.hlc > local.hlc) incoming else local
             ConflictPolicy.ADD_WINS -> when {
-                incoming.deleted != local.deleted && incoming.hlc.wallMs == local.hlc.wallMs ->
+                incoming.deleted != local.deleted && incoming.hlc.wallMs == local.hlc.wallMs &&
+                    incoming.hlc.deviceId != local.hlc.deviceId ->
                     if (!incoming.deleted) incoming else local
                 incoming.hlc > local.hlc -> incoming
                 else -> local

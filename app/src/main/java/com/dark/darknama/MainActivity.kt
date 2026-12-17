@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true) {
             ViewModelProvider(this)[UpdateViewModel::class.java].openUpdate()
         }
+        pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
         setContent {
             MainApp()
         }
@@ -141,10 +142,13 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) {
             ViewModelProvider(this)[UpdateViewModel::class.java].openUpdate()
         }
+        pendingRoute = intent.getStringExtra(EXTRA_OPEN_ROUTE)
     }
 
     companion object {
         const val EXTRA_OPEN_UPDATE = "com.dark.darknama.OPEN_UPDATE"
+        const val EXTRA_OPEN_ROUTE = "com.dark.darknama.OPEN_ROUTE"
+        var pendingRoute by androidx.compose.runtime.mutableStateOf<String?>(null)
         /** Counts Home-key presses delivered while the launcher is already running. */
         var homePresses by androidx.compose.runtime.mutableIntStateOf(0)
     }
@@ -158,6 +162,8 @@ fun MainApp() {
     var fontSettings by remember { mutableStateOf(StorageUtils.loadFontSettings(context)) }
 
     LaunchedEffect(context) {
+        com.dark.darknama.core.sync.SyncScheduler.schedulePeriodic(context)
+        com.dark.darknama.core.sync.SyncScheduler.enqueue(context)
         ServerSwitchEvents.switches.collect { number ->
             Toast.makeText(
                 context, context.getString(R.string.switched_to_server, number), Toast.LENGTH_SHORT
@@ -201,6 +207,13 @@ fun MainScreen(
     onFontSettingsChanged: (FontSettings) -> Unit = {}
 ) {
     val navController = rememberNavController()
+    val pendingRoute = MainActivity.pendingRoute
+    LaunchedEffect(pendingRoute) {
+        pendingRoute?.let { route ->
+            navController.navigate(route)
+            MainActivity.pendingRoute = null
+        }
+    }
     val themeManager = ThemeManager(androidx.compose.ui.platform.LocalContext.current)
     val themeSettings = themeManager.loadThemeSettings()
     val context = androidx.compose.ui.platform.LocalContext.current

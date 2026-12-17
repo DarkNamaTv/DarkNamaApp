@@ -79,6 +79,7 @@ import com.dark.darknama.R
 import com.dark.darknama.components.goldFocus
 import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.tvFocusItem
+import com.dark.darknama.core.account.PlatformAccount
 import com.dark.darknama.ui.theme.Liqueed
 import com.dark.darknama.ui.theme.LiqueedCapsule
 import com.dark.darknama.ui.theme.LocalVisualStyle
@@ -450,32 +451,78 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
     val googleName = remember(tick) { ProfileStore.googleName(context) }
     val googleEmail = remember(tick) { ProfileStore.googleEmail(context) }
     val googlePicture = remember(tick) { ProfileStore.googlePicture(context) }
+    val platformSignedIn = remember(tick) { PlatformAccount.isSignedIn(context) }
+    var syncStatus by remember { mutableStateOf<com.dark.darknama.core.sync.SyncStatus?>(null) }
+    var accountDevices by remember { mutableStateOf<List<com.dark.darknama.core.account.PlatformDevice>>(emptyList()) }
+    var syncBusy by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(ProfileStore.localName(context)) }
     var code by remember { mutableStateOf<GoogleDeviceCode?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(platformSignedIn, tick) {
+        if (platformSignedIn) {
+            try {
+                syncStatus = com.dark.darknama.core.sync.SyncEngine.status(context)
+                accountDevices = PlatformAccount.devices(context)
+            } catch (e: Exception) {
+                message = e.message ?: context.getString(R.string.profile_google_failed)
+            }
+        } else {
+            syncStatus = null
+            accountDevices = emptyList()
+        }
+    }
+
     fun startSignIn() {
+        if (connecting) return
         job = scope.launch {
+            connecting = true
             message = null
             try {
-                val deviceCode = GoogleAuth.requestCode()
-                code = deviceCode
-                val profile = GoogleAuth.awaitProfile(context, deviceCode)
-                if (profile != null) {
-                    ProfileStore.saveGoogle(context, profile)
+                // A Google profile is already authenticated at this point. Reuse its
+                // refresh-backed access token to create the platform account session;
+                // do not silently start a second device-code flow.
+                val existingGoogleToken = if (signedIn) {
+                    withContext(Dispatchers.IO) { GoogleAuth.accessToken(context) }
+                } else null
+
+                if (existingGoogleToken != null) {
+                    PlatformAccount.signIn(context, existingGoogleToken)
                     CloudSync.onSignedIn(context)
-                    onChanged()
+                    com.dark.darknama.core.sync.SyncScheduler.enqueue(context)
+                    syncStatus = com.dark.darknama.core.sync.SyncEngine.status(context)
+                    accountDevices = PlatformAccount.devices(context)
+                    message = context.getString(R.string.profile_account_connected)
                     tick++
+                    onChanged()
                 } else {
-                    message = context.getString(R.string.profile_google_failed)
+                    val deviceCode = GoogleAuth.requestCode()
+                    code = deviceCode
+                    val authorization = GoogleAuth.awaitAuthorization(context, deviceCode)
+                    if (authorization != null) {
+                        PlatformAccount.signIn(context, authorization.accessToken)
+                        ProfileStore.saveGoogle(context, authorization.profile)
+                        CloudSync.onSignedIn(context)
+                        onChanged()
+                        tick++
+                        com.dark.darknama.core.sync.SyncScheduler.enqueue(context)
+                        syncStatus = com.dark.darknama.core.sync.SyncEngine.status(context)
+                        accountDevices = PlatformAccount.devices(context)
+                        message = context.getString(R.string.profile_account_connected)
+                        tick++
+                    } else {
+                        message = context.getString(R.string.profile_google_failed)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 message = e.message ?: context.getString(R.string.profile_google_failed)
             } finally {
+                connecting = false
                 code = null
             }
         }
@@ -499,12 +546,104 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
                 }
             }
-            message?.let { Text(it, color = Color(0xFFB9F6CA), fontSize = 13.sp) }
+            Text(
+                stringResource(if (platformSignedIn) R.string.profile_account_connected else R.string.profile_account_not_connected),
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 13.sp
+            )
+            if (platformSignedIn) {
+                val status = syncStatus
+                Text(
+                    if (status == null) stringResource(R.string.sync_status_loading)
+                    else stringResource(
+                        R.string.sync_status_summary,
+                        status.pendingChanges,
+                        status.lastSuccessfulSync?.let { DateFormat.getDateTimeInstance().format(Date(it)) }
+                            ?: stringResource(R.string.sync_never)
+                    ),
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 13.sp
+                )
+                Text(
+                    stringResource(R.string.sync_local_data_notice),
+                    color = Color.White.copy(alpha = 0.65f),
+                    fontSize = 12.sp
+                )
+                status?.error?.let { Text(stringResource(R.string.sync_error, it), color = Color(0xFFFF8A80), fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        if (!syncBusy) {
+                            job = scope.launch {
+                                syncBusy = true
+                                try {
+                                    com.dark.darknama.core.sync.SyncEngine.synchronize(context)
+                                    syncStatus = com.dark.darknama.core.sync.SyncEngine.status(context)
+                                    message = null
+                                } catch (e: Exception) {
+                                    message = e.message ?: context.getString(R.string.profile_google_failed)
+                                    try {
+                                        syncStatus = com.dark.darknama.core.sync.SyncEngine.status(context)
+                                    } catch (statusError: Exception) {
+                                        message = statusError.message ?: message
+                                    }
+                                } finally {
+                                    syncBusy = false
+                                }
+                            }
+                        }
+                    }) {
+                        Text(stringResource(if (syncBusy) R.string.sync_running else R.string.sync_now))
+                    }
+                }
+                accountDevices.forEach { device ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            device.name ?: device.platform ?: stringResource(R.string.sync_unknown_device),
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (device.id == com.dark.darknama.core.account.DeviceIdentity.get(context)) {
+                            Text(stringResource(R.string.sync_this_device), color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+                        } else {
+                            TextButton(onClick = {
+                                job = scope.launch {
+                                    try {
+                                        PlatformAccount.removeDevice(context, device.id)
+                                        accountDevices = accountDevices.filterNot { it.id == device.id }
+                                    } catch (e: Exception) {
+                                        message = e.message ?: context.getString(R.string.profile_google_failed)
+                                    }
+                                }
+                            }) { Text(stringResource(R.string.sync_remove_device)) }
+                        }
+                    }
+                }
+            }
+            message?.let {
+                Text(it, color = if (platformSignedIn) Color(0xFFB9F6CA) else Color(0xFFFF8A80), fontSize = 13.sp)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!platformSignedIn && GoogleAuth.isConfigured) {
+                    Button(onClick = { startSignIn() }, enabled = !connecting) {
+                        Text(stringResource(if (connecting) R.string.sync_status_loading else R.string.profile_account_connect))
+                    }
+                }
                 Button(onClick = {
-                    ProfileStore.signOutGoogle(context)
-                    onChanged()
-                    tick++
+                    job = scope.launch {
+                        message = null
+                        try {
+                            if (platformSignedIn) PlatformAccount.signOut(context)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            message = e.message ?: context.getString(R.string.profile_google_failed)
+                        } finally {
+                            ProfileStore.signOutGoogle(context)
+                            onChanged()
+                            tick++
+                        }
+                    }
                 }) { Text(stringResource(R.string.profile_google_signout)) }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }

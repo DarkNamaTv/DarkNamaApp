@@ -1,52 +1,124 @@
-name: Android checks
+name: Verification
 
 on:
+  push:
+    branches: [master, 'feature/**']
   pull_request:
     branches: [master]
-  push:
-    branches: ['**']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  android:
+    name: Android build and unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v4
         with:
-          distribution: zulu
+          distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-      - name: Build debug and release APKs, run unit tests
+      # GitHub-hosted Ubuntu runners already include the Android SDK. Avoid
+      # downloading a second command-line tools package on every run.
+      - name: Ensure required Android SDK packages
         shell: bash
         run: |
-          # Surface compiler/test failures as check annotations. Job log downloads
-          # are not always accessible from restricted development environments.
-          # Without the production keystore, the app uses its debug signing
-          # fallback for this release APK; only the release workflow publishes.
-          set +e
-          ./gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest --stacktrace -x lint 2>&1 | tee android-check.log
-          result=${PIPESTATUS[0]}
-          set -e
-          if [ "$result" -ne 0 ]; then
-            grep -Ei '(^e: |^.* error:| FAILED|^FAILURE:|^.*AssertionError|^.*Exception:)' android-check.log \
-              | head -60 | while IFS= read -r line; do
-                echo "::error::$line"
-              done || true
-            # Include the assertion message when a JUnit test (rather than compilation) fails.
-            python3 - <<'PY'
-          import glob
-          from xml.etree import ElementTree as ET
-          for path in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
-              for case in ET.parse(path).getroot().iter('testcase'):
-                  for failure in case.findall('failure'):
-                      message = f"{case.get('classname')}.{case.get('name')}: {failure.get('message', '')}"
-                      print('::error::' + message.replace('%', '%25').replace('\n', '%0A'))
-          PY
+          set -euo pipefail
+          missing=()
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || missing+=("platforms;android-36")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || missing+=("build-tools;36.0.0")
+          [[ -x "$ANDROID_HOME/platform-tools/adb" ]] || missing+=("platform-tools")
+          if (( ${#missing[@]} )); then
+            sdkmanager "${missing[@]}"
           fi
-          exit "$result"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Permit trusted branch pushes to populate the cache; keep PR caches read-only.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Build APKs and run unit tests
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: ./gradlew --build-cache :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+      - name: Upload debug and instrumentation APKs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darknama-test-apks-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: Android emulator instrumentation and launch smoke test
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: darknama-test-apks-${{ github.sha }}
+          path: ci-apks
+      - name: Cache emulator system image
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/emulator
+            ${{ env.ANDROID_HOME }}/system-images
+          key: ${{ runner.os }}-android-emulator-api35-google-apis-v1
+      - name: Enable KVM access for the emulator
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+      - name: Run instrumentation tests and launch app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 4096
+          emulator-boot-timeout: 180
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            bash -euo pipefail -c "APP_APK=\$(find ci-apks -name app-debug.apk -print -quit); TEST_APK=\$(find ci-apks -name '*androidTest*.apk' -print -quit); test -n \"\$APP_APK\" && test -n \"\$TEST_APK\"; adb install -r \"\$APP_APK\"; adb install -r \"\$TEST_APK\"; TEST_OUTPUT=\$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1); printf '%s\\n' \"\$TEST_OUTPUT\"; printf '%s\\n' \"\$TEST_OUTPUT\" | grep -Eq 'OK \\([0-9]+ tests?\\)'; adb shell am force-stop com.dark.darknama; adb shell monkey -p com.dark.darknama 1; for attempt in \$(seq 1 15); do if adb shell pidof com.dark.darknama >/dev/null 2>&1; then echo APP_LAUNCH_SMOKE_TEST=PASS; exit 0; fi; sleep 1; done; echo APP_LAUNCH_SMOKE_TEST=FAIL; adb logcat -d -t 2000; exit 1"
+
+  backend:
+    name: Backend tests and Worker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Upload built Worker bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: darknama-worker-bundle-${{ github.sha }}
+          path: backend/dist/worker.js
+          if-no-files-found: error
+          retention-days: 3

@@ -345,6 +345,25 @@
    }
   },
   {
+   "name": "ADD_WINS same-device removal follows local operation order",
+   "policy": "ADD_WINS",
+   "local": {
+    "hlc": "0000000000100-0000-a",
+    "deleted": false,
+    "payload": "x"
+   },
+   "incoming": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": true,
+    "payload": null
+   },
+   "expected": {
+    "hlc": "0000000000100-0001-a",
+    "deleted": true,
+    "payload": null
+   }
+  },
+  {
    "name": "ADD_WINS add vs concurrent remove (same ms)",
    "policy": "ADD_WINS",
    "local": {

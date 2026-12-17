@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 
 data class GoogleProfile(val name: String, val givenName: String, val email: String, val pictureUrl: String)
 
+data class GoogleAuthorization(val profile: GoogleProfile, val accessToken: String, val idToken: String?)
+
 data class GoogleDeviceCode(
     val deviceCode: String,
     val userCode: String,
@@ -22,9 +24,9 @@ data class GoogleDeviceCode(
 )
 
 /**
- * "Sign in with Google" for TVs using Google's OAuth device flow: the TV shows a short code,
- * you approve it on your phone at google.com/device, and the TV receives your name and photo.
- * No Google Play services are needed. Tokens are used once to read the profile and then dropped.
+ * Google OAuth device flow for TVs: the TV shows a short code, you approve it on your phone,
+ * and the TV receives your name and photo. The ID token is exchanged for a DarkNama session;
+ * the Google refresh token is retained only for separately requested Google features.
  */
 object GoogleAuth {
     private const val DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
@@ -67,7 +69,7 @@ object GoogleAuth {
     }
 
     /** Step 2: wait until the code is approved on another device. Returns null if it expired or was denied. */
-    suspend fun awaitProfile(context: Context, code: GoogleDeviceCode): GoogleProfile? {
+    suspend fun awaitAuthorization(context: Context, code: GoogleDeviceCode): GoogleAuthorization? {
         var interval = code.intervalSeconds
         val deadline = System.currentTimeMillis() + code.expiresInSeconds * 1000L
         while (System.currentTimeMillis() < deadline) {
@@ -96,7 +98,9 @@ object GoogleAuth {
                         .putString("scopes", result.optString("scope")).apply()
                     cachedToken = token
                     cachedTokenExpiry = System.currentTimeMillis() + result.optLong("expires_in", 3600) * 1000L - 60_000L
-                    return withContext(Dispatchers.IO) { fetchProfile(token) }
+                    val profile = withContext(Dispatchers.IO) { fetchProfile(token) } ?: return null
+                    val idToken = result.optString("id_token").takeIf { it.isNotBlank() }
+                    return GoogleAuthorization(profile, token, idToken)
                 }
                 "authorization_pending" -> Unit
                 "slow_down" -> interval += 5
@@ -105,6 +109,9 @@ object GoogleAuth {
         }
         return null
     }
+
+    suspend fun awaitProfile(context: Context, code: GoogleDeviceCode): GoogleProfile? =
+        awaitAuthorization(context, code)?.profile
 
     /** Scopes the user actually approved (they can untick some on Google's consent screen). */
     fun hasScope(context: Context, fragment: String): Boolean =
@@ -145,7 +152,7 @@ object GoogleAuth {
     fun signOut(context: Context) {
         cachedToken = null
         cachedTokenExpiry = 0L
-        TokenStore.clear(context)
+        TokenStore.clear(context, "google_refresh")
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 

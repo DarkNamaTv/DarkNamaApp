@@ -23,7 +23,9 @@ export function merge(policy: Policy, local: SyncRecord | null, incoming: SyncRe
     case "PROGRESS": case "FIELD_LWW": case "POSITION":
       return c > 0 ? incoming : local;
     case "ADD_WINS":
-      if (incoming.deleted !== local.deleted && i.wallMs === l.wallMs) return !incoming.deleted ? incoming : local;
+      if (incoming.deleted !== local.deleted && i.wallMs === l.wallMs && i.deviceId !== l.deviceId) {
+        return !incoming.deleted ? incoming : local;
+      }
       return c > 0 ? incoming : local;
     case "APPEND_ONLY":
       return c < 0 ? incoming : local;

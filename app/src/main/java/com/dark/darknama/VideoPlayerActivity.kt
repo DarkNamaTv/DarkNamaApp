@@ -129,6 +129,7 @@ import androidx.media3.ui.PlayerView
 import com.dark.darknama.data.model.SubtitleSettings
 import com.dark.darknama.data.model.PlaybackRecord
 import com.dark.darknama.data.model.WatchedEpisode
+import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.utils.DeviceUtils
 import com.dark.darknama.utils.LanguageUtils
 import com.dark.darknama.utils.PlaybackSupport
@@ -261,6 +262,19 @@ class VideoPlayerActivity : ComponentActivity() {
         }
 
         fun startFromHistory(context: Context, entry: PlaybackRecord) {
+            if (entry.url.isBlank()) {
+                val route = when (entry.type) {
+                    "movie" -> AppScreens.SingleMovie.route.replace("{movieId}", entry.contentId.toString())
+                    "series" -> AppScreens.SingleSeries.route.replace("{seriesId}", entry.contentId.toString())
+                    else -> return
+                }
+                val intent = Intent(context, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_OPEN_ROUTE, route)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return
+            }
             if (entry.type == "movie") {
                 start(context, entry.url, entry.sourceType, entry.contentId, entry.title,
                     entry.image, entry.quality)
