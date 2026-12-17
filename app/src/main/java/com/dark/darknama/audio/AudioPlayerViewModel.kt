@@ -283,7 +283,11 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             .build()
     }
 
-    fun playQueuedTrack(mediaId: String) {\n        viewModelScope.launch { playQueue(mediaId, true) }\n    }\n\n    fun togglePlayPause() {
+    fun playQueuedTrack(mediaId: String) {
+        viewModelScope.launch { playQueue(mediaId, true) }
+    }
+
+    fun togglePlayPause() {
         controller?.let { if (it.isPlaying) it.pause() else it.play() }
     }
 
