@@ -4,11 +4,14 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,7 +25,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.dark.darknama.R
@@ -31,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.dark.darknama.audio.AudioPlayerViewModel
+import com.dark.darknama.screens.AudioPlayerScreen
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -68,10 +81,13 @@ fun BottomNavigationBar(navController: NavController) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
 
-    Box(
+    Column(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 2.dp, bottom = 6.dp),
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
+        MiniAudioCapsule(navController)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
         Surface(
             modifier = if (liquid) Modifier.liqueedSurface(shape, Liqueed.Default.copy(elevation = 14.dp))
@@ -122,6 +138,46 @@ fun BottomNavigationBar(navController: NavController) {
                     }
                 }
             }
+        }
+        }
+    }
+}
+
+
+@Composable
+private fun MiniAudioCapsule(navController: NavController) {
+    val player: AudioPlayerViewModel = viewModel()
+    val state by player.state.collectAsState()
+    if (state.currentMediaId == null) return
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
+            .liqueedSurface(RoundedCornerShape(24.dp), Liqueed.Frosted)
+            .clickable { navController.navigate(AppScreens.AudioPlayer.route) }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (state.artworkUri.isNullOrBlank()) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            AsyncImage(model = state.artworkUri, contentDescription = null,
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)),
+                contentScale = ContentScale.Crop)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(state.title.ifBlank { stringResource(R.string.audio_now_playing) },
+                style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(state.artist.ifBlank { state.album }, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = player::togglePlayPause, modifier = Modifier.size(42.dp)) {
+            Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = stringResource(if (state.isPlaying) R.string.audio_pause else R.string.audio_play),
+                tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
