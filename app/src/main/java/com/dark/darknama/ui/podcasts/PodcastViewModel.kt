@@ -89,6 +89,8 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             try {
                 repository.unsubscribe(feedKey)
                 _state.update { it.copy(message = "Podcast removed from your library.") }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 _state.update { it.copy(error = error.message ?: "Could not unsubscribe") }
             }
