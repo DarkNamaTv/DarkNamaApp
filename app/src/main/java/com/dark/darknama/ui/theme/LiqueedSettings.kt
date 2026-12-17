@@ -65,18 +65,26 @@ object LiqueedSettings {
             loaded = true
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val d = LiqueedParams()
+            val applyRequestedProfile = prefs.getInt("optical_profile_version", 0) < 2
+            val preset = LiqueedPreset.entries.firstOrNull { it.name == prefs.getString("preset", null) } ?: d.preset
             params = LiqueedParams(
                 backdrop = prefs.getBoolean("backdrop_optical_v2", true),
-                preset = LiqueedPreset.entries.firstOrNull { it.name == prefs.getString("preset", null) } ?: d.preset,
-                blur = prefs.getFloat("blur", d.blur).coerceIn(0f, BLUR_MAX),
-                refraction = prefs.getFloat("refraction", d.refraction).coerceIn(0f, REFRACTION_MAX),
-                opacity = prefs.getFloat("opacity", d.opacity).coerceIn(0f, OPACITY_MAX),
-                dispersion = prefs.getFloat("dispersion", d.dispersion).coerceIn(0f, DISPERSION_MAX),
-                opticalThickness = prefs.getFloat("opticalThickness", d.opticalThickness).coerceIn(0f, OPTICAL_THICKNESS_MAX),
-                perimeterLens = prefs.getFloat("perimeterLens", d.perimeterLens).coerceIn(0f, PERIMETER_LENS_MAX),
-                swirl = prefs.getFloat("swirl", d.swirl).coerceIn(0f, SWIRL_MAX),
+                preset = preset,
+                blur = if (applyRequestedProfile) d.blur else prefs.getFloat("blur", d.blur).coerceIn(0f, BLUR_MAX),
+                refraction = if (applyRequestedProfile) d.refraction else prefs.getFloat("refraction", d.refraction).coerceIn(0f, REFRACTION_MAX),
+                opacity = if (applyRequestedProfile) d.opacity else prefs.getFloat("opacity", d.opacity).coerceIn(0f, OPACITY_MAX),
+                dispersion = if (applyRequestedProfile) d.dispersion else prefs.getFloat("dispersion", d.dispersion).coerceIn(0f, DISPERSION_MAX),
+                opticalThickness = if (applyRequestedProfile) d.opticalThickness else prefs.getFloat("opticalThickness", d.opticalThickness).coerceIn(0f, OPTICAL_THICKNESS_MAX),
+                perimeterLens = if (applyRequestedProfile) d.perimeterLens else prefs.getFloat("perimeterLens", d.perimeterLens).coerceIn(0f, PERIMETER_LENS_MAX),
+                swirl = if (applyRequestedProfile) d.swirl else prefs.getFloat("swirl", d.swirl).coerceIn(0f, SWIRL_MAX),
                 rim = prefs.getFloat("rim", d.rim).coerceIn(RIM_MIN, RIM_MAX),
                 shadow = prefs.getFloat("shadow", d.shadow).coerceIn(0f, SHADOW_MAX))
+            if (applyRequestedProfile) {
+                prefs.edit().putInt("optical_profile_version", 2)
+                    .putFloat("blur", d.blur).putFloat("refraction", d.refraction).putFloat("opacity", d.opacity)
+                    .putFloat("dispersion", d.dispersion).putFloat("opticalThickness", d.opticalThickness)
+                    .putFloat("perimeterLens", d.perimeterLens).putFloat("swirl", d.swirl).apply()
+            }
         }
         return true
     }
