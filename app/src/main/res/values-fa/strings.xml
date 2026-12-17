@@ -507,4 +507,5 @@
     <string name="podcasts_added">اضافه شده</string>
     <string name="podcasts_add">دنبال‌کردن</string>
     <string name="podcasts_remove">حذف</string>
+    <string name="podcasts_refresh">به‌روزرسانی</string>
 </resources>
