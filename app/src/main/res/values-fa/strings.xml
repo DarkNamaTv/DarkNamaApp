@@ -494,4 +494,17 @@
     <string name="liqueed_preview_button">دکمه</string>
     <string name="liqueed_device_api">اندروید %1$s (API %2$d)</string>
     <string name="liqueed_sharp_hint">محو و شکست نور روی تصویر پس‌زمینه واضح بهتر دیده می‌شوند: «میزان محو بودن پس‌زمینه» را در تنظیمات تم کم کنید.</string>
+    <string name="podcasts_title">پادکست‌ها</string>
+    <string name="podcasts_subtitle">جست‌وجو و دنبال‌کردن پادکست‌ها</string>
+    <string name="podcasts_search_label">جست‌وجوی پادکست</string>
+    <string name="podcasts_search_hint">نام، موضوع یا سازنده</string>
+    <string name="podcasts_search">جست‌وجو</string>
+    <string name="podcasts_library">کتابخانه شما</string>
+    <string name="podcasts_library_empty_title">هنوز اشتراکی ندارید</string>
+    <string name="podcasts_library_empty_hint">برای پیدا کردن و دنبال‌کردن پادکست، جست‌وجو کنید.</string>
+    <string name="podcasts_results">نتایج جست‌وجو</string>
+    <string name="podcasts_episode_count">%1$d اپیزود</string>
+    <string name="podcasts_added">اضافه شده</string>
+    <string name="podcasts_add">دنبال‌کردن</string>
+    <string name="podcasts_remove">حذف</string>
 </resources>
