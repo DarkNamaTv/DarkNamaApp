@@ -219,19 +219,19 @@ fun DarkNamaTheme(
         VisualStyle.DEFAULT -> Color(0xFF121212)
         VisualStyle.GLASS -> Color(0xFF101624)
         VisualStyle.NEON_GLASS -> Color(0xFF060919)
-        VisualStyle.LIQUID_GLASS -> Color(0xFF110C09)
+        VisualStyle.LIQUID_GLASS -> Color(0xFF0D0F12)
     } else if (style == VisualStyle.GLASS) Color(0xFFE5EEFA) else Color(0xFFFFFBFE)
     val surface = if (darkTheme) when (style) {
         VisualStyle.DEFAULT -> Color(0xFF1E1E1E)
         VisualStyle.GLASS -> Color(0xCC273249)
         VisualStyle.NEON_GLASS -> Color(0xBF142039)
-        VisualStyle.LIQUID_GLASS -> Color(0xFF2A211B).copy(alpha = glassAlpha)
+        VisualStyle.LIQUID_GLASS -> Color(0xFF24272D).copy(alpha = glassAlpha)
     } else if (style == VisualStyle.GLASS) Color(0xDCF7FAFF) else Color(0xFFFFFBFE)
     val surfaceVariant = if (darkTheme) when (style) {
         VisualStyle.DEFAULT -> Color(0xFF2D2D2D)
         VisualStyle.GLASS -> Color(0xD4384560)
         VisualStyle.NEON_GLASS -> Color(0xD41C2A49)
-        VisualStyle.LIQUID_GLASS -> Color(0xFF4A3F36).copy(alpha = glassAlpha * 0.9f)
+        VisualStyle.LIQUID_GLASS -> Color(0xFF353A42).copy(alpha = glassAlpha * 0.9f)
     } else if (style == VisualStyle.GLASS) Color(0xD3DAE7F5) else Color(0xFFE7E0EC)
     // Persist the actual swatch; derive a legible shade only for rendering text and controls.
     val primary = readableAccent(themeSettings.primaryColor, darkTheme,
@@ -253,7 +253,7 @@ fun DarkNamaTheme(
             onTertiary = Color.White,
             onBackground = Color.White,
             onSurface = Color.White,
-            onSurfaceVariant = if (liquid) Color(0xFFEADFD5) else Color(0xFFE0E5F2)
+            onSurfaceVariant = if (liquid) Color(0xFFD8DCE3) else Color(0xFFE0E5F2)
         )
     } else {
         lightColorScheme(
@@ -278,11 +278,11 @@ fun DarkNamaTheme(
     val colorScheme = if (liquid) baseScheme.copy(
         outline = Color.White.copy(alpha = 0.28f),
         outlineVariant = Color.White.copy(alpha = 0.14f),
-        surfaceContainerLowest = Color(0xE6140E0B),
-        surfaceContainerLow = Color(0xE61D1511),
-        surfaceContainer = Color(0xEB261D17),
-        surfaceContainerHigh = Color(0xF0302720),
-        surfaceContainerHighest = Color(0xF03A3028)
+        surfaceContainerLowest = Color(0xE6101216),
+        surfaceContainerLow = Color(0xE61A1D22),
+        surfaceContainer = Color(0xEB23272D),
+        surfaceContainerHigh = Color(0xF02D3239),
+        surfaceContainerHighest = Color(0xF0383E46)
     ) else baseScheme
     
     val view = LocalView.current
@@ -392,7 +392,7 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             background = {
                 Box(Modifier.fillMaxSize().drawBehind {
-                    drawRect(Brush.verticalGradient(listOf(Color(0xFF1B130E), Color(0xFF0C0806))))
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF191C21), Color(0xFF090B0E))))
                 })
                 if (hasWallpaper) {
                     WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur)
