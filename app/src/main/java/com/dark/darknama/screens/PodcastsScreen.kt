@@ -3,6 +3,7 @@ package com.dark.darknama.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -180,7 +181,7 @@ fun PodcastsScreen(
 }
 
 @Composable
-private fun PodcastEpisodesPanel(
+private fun ColumnScope.PodcastEpisodesPanel(
     show: PodcastEntity,
     episodes: List<PodcastEpisodeEntity>,
     onBack: () -> Unit,
