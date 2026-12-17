@@ -1,11 +1,7 @@
 package com.dark.darknama.ui.theme
 
-import android.graphics.RenderEffect as PlatformRenderEffect
-import android.graphics.RuntimeShader
-import android.graphics.Shader as PlatformShader
 import android.os.Build
 import android.view.View
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,73 +85,5 @@ fun LiqueedBackdropHost(
         CompositionLocalProvider(LocalLiqueedBackdrop provides (if (live) state else null)) {
             Box(modifier = Modifier.fillMaxSize(), content = content)
         }
-    }
-}
-
-/**
- * Liqueed's AGSL refraction: samples the backdrop at a point pushed outwards along the surface
- * edge normal, inside a band near the rim, so the rim bends what is behind it. Chained with a
- * blur. Android 13+ only.
- */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class LiqueedRefraction(blurPx: Float) {
-    private val shader = RuntimeShader(SOURCE)
-    val effect: androidx.compose.ui.graphics.RenderEffect = run {
-        val bend = PlatformRenderEffect.createRuntimeShaderEffect(shader, "background")
-        val combined = if (blurPx > 0f) {
-            PlatformRenderEffect.createChainEffect(bend,
-                PlatformRenderEffect.createBlurEffect(blurPx, blurPx, PlatformShader.TileMode.DECAL))
-        } else bend
-        combined.asComposeRenderEffect()
-    }
-
-    fun update(originX: Float, originY: Float, width: Float, height: Float,
-               cornerRadius: Float, refractionPx: Float, edgeBandPx: Float) {
-        shader.setFloatUniform("uSurfaceOrigin", originX, originY)
-        shader.setFloatUniform("uSurfaceSize", width, height)
-        shader.setFloatUniform("uCornerRadius", cornerRadius)
-        shader.setFloatUniform("uRefractionPx", refractionPx)
-        shader.setFloatUniform("uEdgeBandPx", edgeBandPx)
-    }
-
-    private companion object {
-        const val SOURCE = """
-        uniform shader background;
-        uniform float2 uSurfaceOrigin;
-        uniform float2 uSurfaceSize;
-        uniform float uCornerRadius;
-        uniform float uRefractionPx;
-        uniform float uEdgeBandPx;
-
-        float roundedRectDistance(float2 point, float2 halfSize, float radius) {
-            float2 q = abs(point) - (halfSize - float2(radius));
-            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-        }
-
-        float2 roundedRectNormal(float2 point, float2 halfSize, float radius) {
-            float2 q = abs(point) - (halfSize - float2(radius));
-            float2 outside = max(q, 0.0);
-            float outsideLength = length(outside);
-            if (outsideLength > 0.001) {
-                return sign(point) * (outside / outsideLength);
-            }
-            if (q.x > q.y) {
-                return float2(sign(point.x), 0.0);
-            }
-            return float2(0.0, sign(point.y));
-        }
-
-        half4 main(float2 fragCoord) {
-            float2 localPoint = fragCoord - (uSurfaceOrigin + uSurfaceSize * 0.5);
-            float2 halfSize = uSurfaceSize * 0.5;
-            float distanceToEdge = roundedRectDistance(localPoint, halfSize, uCornerRadius);
-            float insideDistance = max(-distanceToEdge, 0.0);
-            float edgeWeight = 1.0 - smoothstep(0.0, max(uEdgeBandPx, 1.0), insideDistance);
-            float2 normal = roundedRectNormal(localPoint, halfSize, uCornerRadius);
-            float displacement = uRefractionPx * edgeWeight;
-            float2 samplePoint = fragCoord + normal * displacement;
-            return background.eval(samplePoint);
-        }
-        """
     }
 }
