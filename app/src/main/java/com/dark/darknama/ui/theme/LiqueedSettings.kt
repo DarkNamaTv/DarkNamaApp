@@ -18,7 +18,7 @@ enum class LiqueedPreset(val tokens: LiqueedTokens) {
 @Immutable
 data class LiqueedParams(
     /** Connect the backdrop provider: glass samples the wallpaper (live blur and refraction). */
-    val backdrop: Boolean = false,
+    val backdrop: Boolean = true,
     val preset: LiqueedPreset = LiqueedPreset.DEFAULT,
     val blur: Float = 0.22f,
     val refraction: Float = 0.35f,
@@ -58,7 +58,7 @@ object LiqueedSettings {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val d = LiqueedParams()
             params = LiqueedParams(
-                backdrop = prefs.getBoolean("backdrop", d.backdrop),
+                backdrop = prefs.getBoolean("backdrop_optical_v2", true),
                 preset = LiqueedPreset.entries.firstOrNull { it.name == prefs.getString("preset", null) } ?: d.preset,
                 blur = prefs.getFloat("blur", d.blur).coerceIn(0f, BLUR_MAX),
                 refraction = prefs.getFloat("refraction", d.refraction).coerceIn(0f, REFRACTION_MAX),
@@ -74,7 +74,7 @@ object LiqueedSettings {
         val next = change(params)
         params = next
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean("backdrop", next.backdrop).putString("preset", next.preset.name)
+            .putBoolean("backdrop", next.backdrop).putBoolean("backdrop_optical_v2", next.backdrop).putString("preset", next.preset.name)
             .putFloat("blur", next.blur).putFloat("refraction", next.refraction)
             .putFloat("opacity", next.opacity).putFloat("rim", next.rim)
             .putFloat("shadow", next.shadow).apply()
