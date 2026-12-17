@@ -120,9 +120,9 @@ fun PodcastsScreen(
             Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
 
-        if (state.selectedShow != null) {
+        if (selectedShow != null) {
             PodcastEpisodesPanel(
-                show = state.selectedShow,
+                show = selectedShow,
                 episodes = state.episodes,
                 onBack = viewModel::closeShow,
                 onPlay = { episode ->
