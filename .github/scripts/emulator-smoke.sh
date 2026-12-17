@@ -16,13 +16,20 @@ echo "Test APK: $TEST_APK"
 adb install -r "$APP_APK"
 adb install -r "$TEST_APK"
 
+set +e
 TEST_OUTPUT="$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
+TEST_STATUS=$?
+set -e
+
 printf '%s\n' "$TEST_OUTPUT"
-if ! grep -Eq 'OK \([0-9]+ tests?\)' <<<"$TEST_OUTPUT"; then
-  echo "Instrumentation tests did not report success."
+if [[ $TEST_STATUS -ne 0 ]] || ! grep -Eq 'OK \([0-9]+ tests?\)' <<<"$TEST_OUTPUT"; then
+  echo "INSTRUMENTATION_TESTS=FAIL (exit=$TEST_STATUS)"
+  echo "Recent application and test logs:"
+  adb logcat -d -t 2500 -v time | grep -E 'AndroidRuntime|FATAL EXCEPTION|Instrumentation|TestRunner|AssertionError|Exception' | tail -n 160 || true
   exit 1
 fi
 
+echo "INSTRUMENTATION_TESTS=PASS"
 adb shell am force-stop com.dark.darknama
 adb shell monkey -p com.dark.darknama 1
 for attempt in $(seq 1 15); do
