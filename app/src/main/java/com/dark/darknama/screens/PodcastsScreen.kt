@@ -94,6 +94,7 @@ fun PodcastsScreen(
         if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
             audioPlayer.scanDeviceMusic()
         }
+        if (state.results.isEmpty()) viewModel.search("top podcasts")
     }
 
     Column(
@@ -241,12 +242,12 @@ fun PodcastsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             listOf(stringResource(R.string.podcast_category_technology) to "Technology",
-                            stringResource(R.string.podcast_category_comedy) to "Comedy",
-                            stringResource(R.string.podcast_category_news) to "News",
-                            stringResource(R.string.podcast_category_education) to "Education"),
+                            stringResource(R.string.podcast_category_comedy) to "Comedy"),
+                            listOf(stringResource(R.string.podcast_category_news) to "News",
+                                stringResource(R.string.podcast_category_education) to "Education"),
                             listOf(stringResource(R.string.podcast_category_society) to "Society & Culture",
-                                stringResource(R.string.podcast_category_true_crime) to "True Crime",
-                                stringResource(R.string.podcast_category_health) to "Health",
+                                stringResource(R.string.podcast_category_true_crime) to "True Crime"),
+                            listOf(stringResource(R.string.podcast_category_health) to "Health",
                                 stringResource(R.string.podcast_category_business) to "Business"),
                         ).forEachIndexed { rowIndex, row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
