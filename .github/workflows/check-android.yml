@@ -135,8 +135,8 @@ jobs:
             adb install -r "$APP_APK"
             adb install -r "$TEST_APK"
             TEST_OUTPUT="$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
-            printf '%s\\n' "$TEST_OUTPUT"
-            printf '%s\\n' "$TEST_OUTPUT" | grep -Eq 'OK \\([0-9]+ tests?\\)'
+            printf '%s\n' "$TEST_OUTPUT"
+            printf '%s\n' "$TEST_OUTPUT" | grep -Eq 'OK \([0-9]+ tests?\)'
             adb shell am force-stop com.dark.darknama
             adb shell monkey -p com.dark.darknama 1
             for attempt in $(seq 1 15); do
