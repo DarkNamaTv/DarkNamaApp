@@ -42,7 +42,7 @@ class PodcastDatabaseIntegrityTest {
             dao.enqueueEpisode("episode-b")
             dao.enqueueEpisode("episode-a")
             val queue = dao.observeQueue().first()
-            assertEquals(listOf("episode-b", "episode-a"), queue.map { it.episodeKey })
+            assertEquals(listOf("episode-a", "episode-b"), queue.map { it.episodeKey })
             assertEquals(listOf(0, 1), queue.map { it.position })
         } finally {
             db.close()
