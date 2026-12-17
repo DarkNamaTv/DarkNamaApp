@@ -32,7 +32,7 @@ class ITunesPodcastSearch(
         require(query.isNotEmpty()) { "Search term must not be empty" }
         val url = endpointUrl.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Invalid iTunes endpoint")
-        require(url.isHttps) { "iTunes search endpoint must use HTTPS" }
+        require(url.scheme == "https" || url.scheme == "http") { "iTunes search endpoint must use HTTP or HTTPS" }
         val requestUrl = url.newBuilder()
             .addQueryParameter("term", query)
             .addQueryParameter("media", "podcast")
