@@ -526,4 +526,25 @@
     <string name="audio_choose_track">یک اپیزود پادکست انتخاب کنید یا موسیقی وارد کنید.</string>
     <string name="audio_connecting">در حال اتصال به موتور پخش…</string>
     <string name="color_white">سفید</string>
+    <string name="audio_title">صوت</string>
+    <string name="audio_subtitle">موسیقی و پادکست</string>
+    <string name="audio_music">موسیقی</string>
+    <string name="audio_podcast">پادکست</string>
+    <string name="audio_on_device">روی دستگاه</string>
+    <string name="audio_scan_folders">اسکن پوشه‌ها</string>
+    <string name="audio_no_music">موسیقی پیدا نشد</string>
+    <string name="audio_folder_access_hint">برای مرور پوشه‌های دستگاه، دسترسی صوتی را فعال کنید یا فایل‌ها را از پخش‌کننده وارد کنید.</string>
+    <string name="audio_imported_folder">صوت‌های واردشده</string>
+    <string name="podcasts_recommended">پیشنهادی</string>
+    <string name="podcasts_categories">دسته‌بندی‌ها</string>
+    <string name="podcasts_discover">کشف پادکست‌ها</string>
+    <string name="podcasts_discover_hint">برای دیدن پیشنهادها، نام برنامه‌ای را جست‌وجو کنید یا یکی از دسته‌بندی‌های زیر را انتخاب کنید.</string>
+    <string name="podcast_category_technology">فناوری</string>
+    <string name="podcast_category_comedy">کمدی</string>
+    <string name="podcast_category_news">اخبار</string>
+    <string name="podcast_category_education">آموزش</string>
+    <string name="podcast_category_society">جامعه و فرهنگ</string>
+    <string name="podcast_category_true_crime">جنایی واقعی</string>
+    <string name="podcast_category_health">سلامت</string>
+    <string name="podcast_category_business">کسب‌وکار</string>
 </resources>
