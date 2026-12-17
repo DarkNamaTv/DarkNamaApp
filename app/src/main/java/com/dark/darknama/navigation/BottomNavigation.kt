@@ -141,7 +141,7 @@ fun BottomNavigationBar(navController: NavController) {
 
 
 @Composable
-private fun MiniAudioCapsule(navController: NavController) {
+fun MiniAudioCapsule(navController: NavController) {
     val player: AudioPlayerViewModel = viewModel()
     val state by player.state.collectAsState()
     if (state.currentMediaId == null) return
