@@ -1,0 +1,101 @@
+package com.dark.darknama.ui.podcasts
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.dark.darknama.feature.podcasts.data.ITunesPodcastSearch
+import com.dark.darknama.feature.podcasts.data.PodcastDatabase
+import com.dark.darknama.feature.podcasts.data.PodcastEntity
+import com.dark.darknama.feature.podcasts.data.PodcastRepository
+import com.dark.darknama.feature.podcasts.data.PodcastSearchResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PodcastUiState(
+    val query: String = "",
+    val results: List<PodcastSearchResult> = emptyList(),
+    val subscriptions: List<PodcastEntity> = emptyList(),
+    val isSearching: Boolean = false,
+    val busyFeedUrl: String? = null,
+    val message: String? = null,
+    val error: String? = null,
+)
+
+class PodcastViewModel(application: Application) : AndroidViewModel(application) {
+    private val dao = PodcastDatabase.get(application).podcastDao()
+    private val repository = PodcastRepository(dao, searchProvider = ITunesPodcastSearch())
+
+    private val _state = MutableStateFlow(PodcastUiState())
+    val state: StateFlow<PodcastUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            dao.observeSubscriptions().collect { shows ->
+                _state.update { it.copy(subscriptions = shows) }
+            }
+        }
+    }
+
+    fun setQuery(value: String) {
+        _state.update { it.copy(query = value, error = null, message = null) }
+    }
+
+    fun search() {
+        val term = _state.value.query.trim()
+        if (term.isEmpty()) return
+        viewModelScope.launch {
+            _state.update { it.copy(isSearching = true, error = null, message = null) }
+            try {
+                val results = repository.search(term)
+                _state.update { it.copy(results = results, isSearching = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(isSearching = false, error = error.message ?: "Search failed") }
+            }
+        }
+    }
+
+    fun subscribe(result: PodcastSearchResult) {
+        val url = result.feedUrl ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(busyFeedUrl = url, error = null, message = null) }
+            try {
+                val key = repository.subscribe(url)
+                val show = dao.podcast(key)
+                val savedOffline = show?.refreshedAtMs == 0L
+                _state.update {
+                    it.copy(
+                        busyFeedUrl = null,
+                        message = if (savedOffline) "Subscription saved. Feed will refresh when online."
+                            else "Podcast added to your library.",
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(busyFeedUrl = null, error = error.message ?: "Could not subscribe") }
+            }
+        }
+    }
+
+    fun unsubscribe(feedKey: String) {
+        viewModelScope.launch {
+            try {
+                repository.unsubscribe(feedKey)
+                _state.update { it.copy(message = "Podcast removed from your library.") }
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "Could not unsubscribe") }
+            }
+        }
+    }
+
+    fun clearNotice() {
+        _state.update { it.copy(message = null, error = null) }
+    }
+}
