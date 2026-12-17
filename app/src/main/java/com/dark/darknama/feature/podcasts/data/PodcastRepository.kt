@@ -167,7 +167,7 @@ class PodcastRepository(
     private fun validateFeedUrl(value: String): HttpUrl {
         val url = value.trim().toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Podcast feed URL must be a valid HTTP(S) URL")
-        require(url.isHttps || url.isHttp) { "Podcast feed must use HTTP or HTTPS" }
+        require(url.scheme == "https" || url.scheme == "http") { "Podcast feed must use HTTP or HTTPS" }
         require(url.username.isEmpty() && url.password.isEmpty()) {
             "Credentials are not allowed in podcast feed URLs"
         }
