@@ -525,7 +525,6 @@
     <string name="audio_nothing_playing">Nothing playing</string>
     <string name="audio_choose_track">Choose a podcast episode or import music.</string>
     <string name="audio_connecting">Connecting to audio engine…</string>
-    <string name="color_white">White</string>
     <string name="audio_title">Audio</string>
     <string name="audio_subtitle">Music and podcasts</string>
     <string name="audio_music">Music</string>
@@ -543,7 +542,7 @@
     <string name="podcast_category_comedy">Comedy</string>
     <string name="podcast_category_news">News</string>
     <string name="podcast_category_education">Education</string>
-    <string name="podcast_category_society">Society & Culture</string>
+    <string name="podcast_category_society">Society &amp; Culture</string>
     <string name="podcast_category_true_crime">True Crime</string>
     <string name="podcast_category_health">Health</string>
     <string name="podcast_category_business">Business</string>
