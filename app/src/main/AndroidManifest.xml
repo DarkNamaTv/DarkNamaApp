@@ -99,6 +99,15 @@
                 android:resource="@xml/home_button_service" />
         </service>
 
+        <service
+            android:name=".audio.AudioPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".VideoPlayerActivity"
             android:exported="false"
