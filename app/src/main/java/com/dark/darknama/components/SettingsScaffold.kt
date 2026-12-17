@@ -21,6 +21,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import com.dark.darknama.ui.theme.GlassCard as Card
+import com.dark.darknama.ui.theme.Liqueed
+import com.dark.darknama.ui.theme.liqueedSurface
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import com.dark.darknama.ui.theme.IconButton
@@ -155,14 +157,10 @@ fun SettingsNavigationCard(
         onClick = onClick,
         interactionSource = interactionSource,
         modifier = modifier.fillMaxWidth().tvBringIntoViewOnFocus()
-            .settingsFocusBorder(isFocused),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isFocused) 8.dp else 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isFocused)
-                MaterialTheme.colorScheme.surfaceVariant
-            else
-                MaterialTheme.colorScheme.surface
-        )
+            .settingsFocusBorder(isFocused)
+            .liqueedSurface(RoundedCornerShape(24.dp), if (isFocused) Liqueed.Frosted else Liqueed.Control),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
             modifier = Modifier
