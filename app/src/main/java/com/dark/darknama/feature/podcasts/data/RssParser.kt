@@ -38,7 +38,7 @@ object RssParser {
     fun parse(parser: XmlPullParser, input: InputStream): PodcastFeed {
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
         parser.setInput(input, null)
-        var title = ""; var author: String? = null; var description = ""; var image: String? = null
+        var title = ""; var author: String? = null; var description = ""; var image: String? = null; var rssImage: String? = null
         var link: String? = null; var language: String? = null; var pGuid: String? = null; var newUrl: String? = null
         val episodes = ArrayList<PodcastEpisode>()
 
@@ -80,7 +80,7 @@ object RssParser {
                     name == "author" && parser.prefix == "itunes" && !inItem -> author = readText(parser)
                     name == "language" && !inItem -> language = readText(parser)
                     name == "link" && !inItem && !inChannelImage && parser.prefix == null -> if (link == null) link = readText(parser)
-                    name == "url" && inChannelImage -> if (image == null) image = readText(parser)
+                    name == "url" && inChannelImage -> if (rssImage == null) rssImage = readText(parser)
                     name == "duration" && inItem -> iDur = parseDuration(readText(parser))
                     name == "pubDate" && inItem -> iPub = parseDate(readText(parser))
                 }
@@ -102,7 +102,7 @@ object RssParser {
             }
             event = parser.next()
         }
-        return PodcastFeed(title, author, description, image, link, language, pGuid, newUrl, episodes)
+        return PodcastFeed(title, author, description, image ?: rssImage, link, language, pGuid, newUrl, episodes)
     }
 
     /** Reads element text and leaves the parser on the matching end tag. */
