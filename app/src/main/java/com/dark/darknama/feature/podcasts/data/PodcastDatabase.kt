@@ -12,6 +12,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "podcast_shows", indices = [Index("title")])
@@ -30,7 +32,7 @@ data class PodcastEntity(
     val refreshedAtMs: Long,
 )
 
-@Entity(tableName = "podcast_episodes", indices = [Index("feedKey"), Index(value = ["feedKey", "guid"], unique = true)])
+@Entity(tableName = "podcast_episodes", indices = [Index("feedKey")])
 data class PodcastEpisodeEntity(
     @PrimaryKey val episodeKey: String,
     val feedKey: String,
@@ -128,8 +130,29 @@ interface PodcastDao {
     @Query("SELECT * FROM podcast_queue ORDER BY position")
     fun observeQueue(): Flow<List<PodcastQueueEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun putQueueItem(item: PodcastQueueEntity)
+    @Query("SELECT EXISTS(SELECT 1 FROM podcast_queue WHERE episodeKey = :episodeKey)")
+    suspend fun isQueued(episodeKey: String): Boolean
+
+    @Query("DELETE FROM podcast_queue WHERE episodeKey = :episodeKey")
+    suspend fun removeQueuedEpisode(episodeKey: String)
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM podcast_queue")
+    suspend fun nextQueuePosition(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertQueueItem(item: PodcastQueueEntity)
+
+    @Transaction
+    suspend fun enqueueEpisode(episodeKey: String) {
+        removeQueuedEpisode(episodeKey)
+        insertQueueItem(
+            PodcastQueueEntity(
+                episodeKey = episodeKey,
+                position = nextQueuePosition(),
+                addedAtMs = System.currentTimeMillis(),
+            ),
+        )
+    }
 
     @Query("DELETE FROM podcast_queue WHERE queueId = :queueId")
     suspend fun removeQueueItem(queueId: Long)
@@ -166,13 +189,19 @@ interface PodcastDao {
         PodcastPlaylistEntity::class,
         PodcastPlaylistEpisodeEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class PodcastDatabase : RoomDatabase() {
     abstract fun podcastDao(): PodcastDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_podcast_episodes_feedKey_guid")
+            }
+        }
+
         @Volatile private var instance: PodcastDatabase? = null
 
         fun get(context: Context): PodcastDatabase = instance ?: synchronized(this) {
@@ -180,7 +209,7 @@ abstract class PodcastDatabase : RoomDatabase() {
                 context.applicationContext,
                 PodcastDatabase::class.java,
                 "podcasts.db",
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }
