@@ -43,7 +43,7 @@ class LiqueedBackdropPipelineTest {
                             drawRect(
                                 color = Color(
                                     red = 0.10f,
-                                    green = if ((y / 8) % 3 == 0) 1f else 0f,
+                                    green = if ((y / 8) % 2 == 0) 1f else 0f,
                                     blue = 0.25f,
                                 ),
                                 topLeft = Offset(0f, y.toFloat()),
