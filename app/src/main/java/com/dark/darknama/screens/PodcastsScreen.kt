@@ -64,6 +64,7 @@ fun PodcastsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val subscribedUrls = state.subscriptions.map { FeedKey.normalizeUrl(it.feedUrl) }.toSet()
+    val selectedShow = state.selectedShow
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
@@ -85,7 +86,7 @@ fun PodcastsScreen(
             }
         }
 
-        if (state.selectedShow == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (selectedShow == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::setQuery,
@@ -125,7 +126,7 @@ fun PodcastsScreen(
                 episodes = state.episodes,
                 onBack = viewModel::closeShow,
                 onPlay = { episode ->
-                    audioPlayer.playPodcastEpisode(episode, state.selectedShow, state.episodes)
+                    audioPlayer.playPodcastEpisode(episode, selectedShow, state.episodes)
                     navController.navigate(AppScreens.AudioPlayer.route)
                 },
             )
