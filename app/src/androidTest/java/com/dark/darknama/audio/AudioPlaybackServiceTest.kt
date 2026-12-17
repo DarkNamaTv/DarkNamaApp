@@ -3,6 +3,7 @@ package com.dark.darknama.audio
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -26,7 +27,9 @@ class AudioPlaybackServiceTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val wav = createTone(context.cacheDir)
         val token = SessionToken(context, ComponentName(context, AudioPlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setApplicationLooper(Looper.getMainLooper())
+            .buildAsync()
         val controller = future.get(12, TimeUnit.SECONDS)
 
         try {
