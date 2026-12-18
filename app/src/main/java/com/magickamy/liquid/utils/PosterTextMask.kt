@@ -35,10 +35,13 @@ internal object PosterTextMask {
         val result = recognizer.process(InputImage.fromBitmap(source, 0)).awaitText()
         return result.textBlocks.mapNotNull { block ->
             val bounds = block.boundingBox ?: return@mapNotNull null
-            val left = bounds.left.coerceIn(0, source.width)
-            val top = bounds.top.coerceIn(0, source.height)
-            val right = bounds.right.coerceIn(left, source.width)
-            val bottom = bounds.bottom.coerceIn(top, source.height)
+            // Add a small context border so glyph/background contrast can be estimated
+            // even when OCR returns a box tightly fitted to a single word.
+            val padding = 6
+            val left = (bounds.left - padding).coerceIn(0, source.width)
+            val top = (bounds.top - padding).coerceIn(0, source.height)
+            val right = (bounds.right + padding).coerceIn(left, source.width)
+            val bottom = (bounds.bottom + padding).coerceIn(top, source.height)
             if (right - left < 8 || bottom - top < 8) return@mapNotNull null
 
             val output = Bitmap.createBitmap(right - left, bottom - top, Bitmap.Config.ARGB_8888)
