@@ -38,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -66,7 +65,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import coil.compose.AsyncImage
 import com.magickamy.liquid.R
-import com.magickamy.liquid.feature.podcasts.data.FeedKey
 import com.magickamy.liquid.feature.podcasts.data.PodcastEntity
 import com.magickamy.liquid.feature.podcasts.data.PodcastSearchResult
 import com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeEntity
@@ -90,7 +88,6 @@ fun PodcastsScreen(
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
     val audioState by audioPlayer.state.collectAsState()
-    val subscribedUrls = state.subscriptions.map { FeedKey.normalizeUrl(it.feedUrl) }.toSet()
     val selectedShow = state.selectedShow
     var section by remember { mutableStateOf(AudioSection.PODCAST) }
     var currentFolderPath by remember { mutableStateOf("") }
@@ -277,7 +274,6 @@ fun PodcastsScreen(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(state.results, key = { "search-${it.collectionId}" }) { result ->
                                 val feedUrl = result.feedUrl
-                                val isSubscribed = feedUrl != null && FeedKey.normalizeUrl(feedUrl) in subscribedUrls
                                 PodcastSearchSquareCard(
                                     result = result,
                                     loading = feedUrl != null && state.busyFeedUrl == feedUrl,
