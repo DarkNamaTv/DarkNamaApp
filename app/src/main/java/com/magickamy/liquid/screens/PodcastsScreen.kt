@@ -169,7 +169,7 @@ fun PodcastsScreen(
                         }
                     }
                     Text(
-                        text = if (currentFolderPath.isBlank()) "Music" else "Music / $currentFolderPath",
+                        text = if (currentFolderPath.isBlank()) "Music" else currentFolderPath,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
