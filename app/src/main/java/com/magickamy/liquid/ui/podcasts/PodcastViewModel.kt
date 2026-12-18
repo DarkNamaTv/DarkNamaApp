@@ -7,6 +7,8 @@ import com.magickamy.liquid.feature.podcasts.data.ITunesPodcastSearch
 import com.magickamy.liquid.feature.podcasts.data.PodcastDatabase
 import com.magickamy.liquid.feature.podcasts.data.PodcastEntity
 import com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeEntity
+import com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity
+import com.magickamy.liquid.feature.podcasts.data.PodcastHistoryItem
 import com.magickamy.liquid.feature.podcasts.data.PodcastRepository
 import com.magickamy.liquid.feature.podcasts.data.PodcastSearchResult
 import kotlinx.coroutines.CancellationException
@@ -24,6 +26,8 @@ data class PodcastUiState(
     val subscriptions: List<PodcastEntity> = emptyList(),
     val selectedShow: PodcastEntity? = null,
     val episodes: List<PodcastEpisodeEntity> = emptyList(),
+    val episodeStates: Map<String, PodcastEpisodeStateEntity> = emptyMap(),
+    val history: List<PodcastHistoryItem> = emptyList(),
     val isSearching: Boolean = false,
     val busyFeedUrl: String? = null,
     val message: String? = null,
@@ -43,6 +47,18 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             dao.observeSubscriptions().collect { shows ->
                 _state.update { it.copy(subscriptions = shows) }
+            }
+        }
+        viewModelScope.launch {
+            dao.observeEpisodeStates().collect { rows ->
+                val byKey = rows.associateBy { it.episodeKey }
+                val history = rows.asSequence().filter { it.positionMs > 0L }
+                    .sortedByDescending { it.updatedAtMs }.take(10).mapNotNull { progress ->
+                        val episode = dao.episode(progress.episodeKey) ?: return@mapNotNull null
+                        val show = dao.podcast(episode.feedKey) ?: return@mapNotNull null
+                        PodcastHistoryItem(episode, show, progress)
+                    }.toList()
+                _state.update { it.copy(episodeStates = byKey, history = history) }
             }
         }
     }
