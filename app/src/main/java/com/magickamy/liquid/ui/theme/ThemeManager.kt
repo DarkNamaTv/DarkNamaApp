@@ -21,6 +21,7 @@ class ThemeManager(private val context: Context) {
             putLong("wallpaper_version", settings.wallpaperVersion)
             putString("wallpaper_source", settings.wallpaperSource.name)
             putFloat("wallpaper_blur", settings.wallpaperBlur.coerceIn(0f, 1f))
+            putFloat("wallpaper_dim", settings.wallpaperDim.coerceIn(0f, 1f))
             putFloat("glass_transparency", settings.glassTransparency.coerceIn(0f, 1f))
         }
     }
@@ -61,6 +62,7 @@ class ThemeManager(private val context: Context) {
             wallpaperVersion = prefs.getLong("wallpaper_version", 0L),
             wallpaperSource = WallpaperSource.fromStored(prefs.getString("wallpaper_source", null)),
             wallpaperBlur = prefs.getFloat("wallpaper_blur", 0.35f).coerceIn(0f, 1f),
+            wallpaperDim = prefs.getFloat("wallpaper_dim", 0f).coerceIn(0f, 1f),
             glassTransparency = prefs.getFloat("glass_transparency", 0.5f).coerceIn(0f, 1f)
         )
     }
