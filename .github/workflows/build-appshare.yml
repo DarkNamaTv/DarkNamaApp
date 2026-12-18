@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to create release for (e.g., v1.0.0)'
+        description: 'Tag to create release for (e.g., v5.0.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v5.0.0'
 
 jobs:
   build:
@@ -72,27 +72,38 @@ jobs:
         with:
           gradle-version: wrapper
 
-      - name: Decode Keystore
+      - name: Validate release signing secrets and keystore
+        env:
+          KEY_STORE: ${{ secrets.KEY_STORE }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
         run: |
-          echo "${{ secrets.KEY_STORE }}" | base64 --decode > app/keystore.jks
-        continue-on-error: true
+          set -euo pipefail
+          for name in KEY_STORE KEY_STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required GitHub Actions secret $name is missing."
+              exit 1
+            fi
+          done
 
-      - name: Create keystore properties file
-        run: |
-          echo "storePassword=${{ secrets.KEY_STORE_PASSWORD }}" > key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> key.properties
-          echo "storeFile=keystore.jks" >> key.properties
-        continue-on-error: true
-
-      # Forks normally have no signing secrets, which leaves an unreadable keystore behind.
-      # In that case drop it so the build falls back to debug signing instead of failing.
-      - name: Use debug signing if the keystore is missing or invalid
-        run: |
-          if ! keytool -list -keystore app/keystore.jks -storepass "${{ secrets.KEY_STORE_PASSWORD }}" >/dev/null 2>&1; then
-            echo "No valid release keystore - using debug signing."
-            rm -f app/keystore.jks key.properties
+          printf '%s' "$KEY_STORE" | base64 --decode > app/keystore.jks
+          if [[ ! -s app/keystore.jks ]]; then
+            echo "::error::Decoded release keystore is empty."
+            exit 1
           fi
+
+          keytool -list -keystore app/keystore.jks \
+            -storepass "$KEY_STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+
+          {
+            printf 'storePassword=%s\\n' "$KEY_STORE_PASSWORD"
+            printf 'keyPassword=%s\\n' "$KEY_PASSWORD"
+            printf 'keyAlias=%s\\n' "$KEY_ALIAS"
+            printf 'storeFile=keystore.jks\\n'
+          } > key.properties
+          echo "Release keystore and alias validated."
 
       # NOTE: this step MUST run before "Build APK" so the tag can be
       # injected into the APK as versionName / versionCode.
