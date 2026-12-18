@@ -36,7 +36,7 @@ jobs:
       - name: Upload app and instrumentation APKs
         uses: actions/upload-artifact@v4
         with:
-          name: darknama-android-apks-${{ github.sha }}
+          name: liquid-android-apks-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/androidTest/debug/*.apk
@@ -72,7 +72,7 @@ jobs:
       - name: Download app and instrumentation APKs
         uses: actions/download-artifact@v4
         with:
-          name: darknama-android-apks-${{ github.sha }}
+          name: liquid-android-apks-${{ github.sha }}
           path: ci-apks
       - name: Cache emulator system image
         uses: actions/cache@v4
@@ -120,7 +120,7 @@ jobs:
       - name: Upload built Worker bundle
         uses: actions/upload-artifact@v4
         with:
-          name: darknama-worker-bundle-${{ github.sha }}
+          name: liquid-worker-bundle-${{ github.sha }}
           path: backend/dist/worker.js
           if-no-files-found: error
           retention-days: 3
