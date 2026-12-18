@@ -28,6 +28,25 @@ class PodcastRecommendationEngineTest {
     }
 
     @Test
+    fun audiobookRankingUsesTheSameTopicProfileAndDeduplicates() {
+        val profile = PodcastRecommendationEngine.Profile(mapOf("Psychology" to 5.0, "Technology" to 2.0))
+        val technology = AudiobookSearchResult(
+            id = 1, title = "A Technology Guide", author = null, description = "",
+            rssUrl = "https://example.com/1", artworkUrl = null, durationSeconds = null,
+            genres = emptySet(), discoveryTopics = setOf("Technology"),
+        )
+        val psychology = AudiobookSearchResult(
+            id = 2, title = "The Psychology of Habit", author = null, description = "",
+            rssUrl = "https://example.com/2", artworkUrl = null, durationSeconds = null,
+            genres = emptySet(), discoveryTopics = setOf("Psychology"),
+        )
+        val ranked = PodcastRecommendationEngine.rankAudiobooks(
+            listOf(technology, psychology, technology.copy(title = "Duplicate")), profile,
+        )
+        assertEquals(listOf(2L, 1L), ranked.map { it.id })
+    }
+
+    @Test
     fun topicDetectionAvoidsSubstringFalsePositives() {
         assertTrue("Artist" !in PodcastRecommendationEngine.topicsFor("The artist speaks"))
         assertTrue("Arts" in PodcastRecommendationEngine.topicsFor("Design and photography"))
