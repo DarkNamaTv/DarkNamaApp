@@ -464,23 +464,25 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 .putString("current_media_id", item.mediaId)
                 .putLong("position_ms", position)
                 .apply()
-            val track = dao.audioTrack(item.mediaId)
-            val episodeKey = track?.takeIf { it.sourceType == "PODCAST" }?.episodeKey
-            if (episodeKey != null && (episodeKey != lastPersistedEpisodeKey ||
-                    System.currentTimeMillis() - lastPersistedAtMs >= 5_000L)) {
-                val completed = duration > 0L && position >= (duration - 30_000L).coerceAtLeast(0L)
+            val now = System.currentTimeMillis()
+            if (item.mediaId != lastPersistedEpisodeKey || now - lastPersistedAtMs >= 5_000L) {
+                lastPersistedEpisodeKey = item.mediaId
+                lastPersistedAtMs = now
                 viewModelScope.launch {
-                    dao.putEpisodeState(
-                        com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity(
-                            episodeKey = episodeKey,
-                            positionMs = if (position == 0L) 1L else position,
-                            completed = completed,
-                            updatedAtMs = System.currentTimeMillis(),
-                        ),
-                    )
+                    val track = dao.audioTrack(item.mediaId)
+                    val episodeKey = track?.takeIf { it.sourceType == "PODCAST" }?.episodeKey
+                    if (episodeKey != null) {
+                        val completed = duration > 0L && position >= (duration - 30_000L).coerceAtLeast(0L)
+                        dao.putEpisodeState(
+                            com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity(
+                                episodeKey = episodeKey,
+                                positionMs = if (position == 0L) 1L else position,
+                                completed = completed,
+                                updatedAtMs = now,
+                            ),
+                        )
+                    }
                 }
-                lastPersistedEpisodeKey = episodeKey
-                lastPersistedAtMs = System.currentTimeMillis()
             }
         }
     }
