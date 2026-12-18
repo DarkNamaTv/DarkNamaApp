@@ -3,6 +3,8 @@ package com.magickamy.liquid.utils
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Process
 import android.util.LruCache
 import androidx.compose.runtime.getValue
@@ -92,7 +94,7 @@ object PosterCutout {
                     var subjectError: Throwable? = null
                     try {
                         cut = finish(segment(source))
-                        if (cut != null) status = "Working (Google multi-subject model)"
+                        if (cut != null) status = "Working (subjects + OCR text composition)"
                     } catch (e: Throwable) {
                         subjectError = e
                     }
@@ -141,24 +143,56 @@ object PosterCutout {
         val client = segmenter ?: SubjectSegmentation.getClient(options).also { segmenter = it }
         val result = client.process(InputImage.fromBitmap(source, 0)).awaitResult()
 
-        val candidates = result.subjects.mapNotNull { subject ->
-            val bitmap = subject.bitmap ?: return@mapNotNull null
-            val area = subject.width.toFloat() * subject.height / (source.width.toFloat() * source.height)
-            if (area < MIN_SUBJECT_AREA) return@mapNotNull null
+        data class Part(
+            val bitmap: Bitmap, val left: Int, val top: Int,
+            val width: Int, val height: Int, val score: Float
+        )
+        val parts = mutableListOf<Part>()
 
+        result.subjects.forEach { subject ->
+            val bitmap = subject.bitmap ?: return@forEach
+            val area = subject.width.toFloat() * subject.height / (source.width.toFloat() * source.height)
+            if (area < MIN_SUBJECT_AREA) return@forEach
             val centerX = (subject.startX + subject.width / 2f) / source.width
             val centerY = (subject.startY + subject.height / 2f) / source.height
-            val centerDistance = kotlin.math.sqrt(
-                (centerX - 0.5f) * (centerX - 0.5f) +
-                    (centerY - 0.5f) * (centerY - 0.5f)
-            ) / 0.7072f
-            val areaScore = kotlin.math.sqrt(area.coerceIn(0f, 1f))
-            val centralityScore = 1f - centerDistance.coerceIn(0f, 1f)
-            val score = areaScore * 0.78f + centralityScore * 0.22f
-            score to bitmap
+            val dx = centerX - 0.5f
+            val dy = centerY - 0.5f
+            val distance = kotlin.math.sqrt(dx * dx + dy * dy) / 0.7072f
+            val score = kotlin.math.sqrt(area.coerceIn(0f, 1f)) * 0.78f +
+                (1f - distance.coerceIn(0f, 1f)) * 0.22f
+            parts += Part(bitmap, subject.startX, subject.startY, subject.width, subject.height, score)
         }
 
-        return candidates.maxByOrNull { it.first }?.second ?: result.foregroundBitmap
+        // OCR contributes glyph-shaped masks, not rectangular crops. Nearby lettering
+        // can therefore become part of the same visual subject as a person or object.
+        runCatching { PosterTextMask.detect(source) }.getOrDefault(emptyList()).forEach { text ->
+            val area = text.width.toFloat() * text.height / (source.width.toFloat() * source.height)
+            val centerX = (text.left + text.width / 2f) / source.width
+            val centerY = (text.top + text.height / 2f) / source.height
+            val dx = centerX - 0.5f
+            val dy = centerY - 0.5f
+            val distance = kotlin.math.sqrt(dx * dx + dy * dy) / 0.7072f
+            val score = kotlin.math.sqrt(area.coerceIn(0f, 1f)) * 0.88f +
+                (1f - distance.coerceIn(0f, 1f)) * 0.12f
+            parts += Part(text.bitmap, text.left, text.top, text.width, text.height, score)
+        }
+
+        if (parts.isEmpty()) return result.foregroundBitmap
+        val primary = parts.maxByOrNull { it.score } ?: return result.foregroundBitmap
+        val joinDistance = max(48f, max(source.width, source.height) * 0.18f)
+        fun gap(a: Part, b: Part): Float {
+            val dx = max(0, max(a.left - (b.left + b.width), b.left - (a.left + a.width)))
+            val dy = max(0, max(a.top - (b.top + b.height), b.top - (a.top + a.height)))
+            return kotlin.math.sqrt((dx * dx + dy * dy).toFloat())
+        }
+        val related = parts.filter { it === primary || gap(primary, it) <= joinDistance }
+        val composite = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(composite)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        related.forEach { part ->
+            canvas.drawBitmap(part.bitmap, part.left.toFloat(), part.top.toFloat(), paint)
+        }
+        return composite
     }
 
     /** Up-scale, soften the edge, then crop to the subject. */
