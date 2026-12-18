@@ -86,12 +86,12 @@ fun BottomNavigationBar(navController: NavController) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
         Surface(
-            modifier = if (liquid) Modifier.liqueedSurface(shape, Liqueed.Default.copy(elevation = 14.dp))
-                else Modifier.glassChrome(shape),
+            modifier = if (liquid) Modifier.fillMaxWidth().liqueedSurface(shape, Liqueed.Default.copy(elevation = 14.dp))
+                else Modifier.fillMaxWidth().glassChrome(shape),
             shape = shape, color = if (liquid) Color.Transparent else chromeContainerColor()) {
             Row(
-                Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppScreens.bottomBarScreens.filter { it.showBottomBar }.forEach { screen ->
