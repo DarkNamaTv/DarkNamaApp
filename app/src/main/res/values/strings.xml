@@ -366,7 +366,7 @@
     <string name="greeting_evening">Good evening</string>
     <string name="greeting_night">Good night</string>
     <string name="app_launch_failed">Couldn\'t open this app</string>
-    <string name="cutout_title">AI poster cutout</string>
+    <string name="cutout_title">AI subject cutout</string>
     <string name="cutout_retry_hint">Press to retry. Status: %s</string>
     <string name="notifications_title">Notifications</string>
     <string name="notifications_none">You\'re all caught up.</string>
