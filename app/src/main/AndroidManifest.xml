@@ -50,7 +50,7 @@
         android:logo="@drawable/tv_banner"
         android:label="@string/app_name"
         android:supportsRtl="false"
-        android:theme="@style/Theme.DarkNama"
+        android:theme="@style/Theme.Liquid"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
@@ -67,7 +67,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:banner="@drawable/tv_banner"
-            android:theme="@style/Theme.DarkNama"
+            android:theme="@style/Theme.Liquid"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:hardwareAccelerated="true">
@@ -79,7 +79,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Makes DarkNama selectable as the TV's home app (launcher). -->
+            <!-- Makes Liquid selectable as the TV's home app (launcher). -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -87,7 +87,7 @@
             </intent-filter>
         </activity>
         
-        <!-- Optional: opens DarkNama on the Home button where the TV ignores other home apps. -->
+        <!-- Optional: opens Liquid on the Home button where the TV ignores other home apps. -->
         <service
             android:name=".HomeButtonService"
             android:exported="true"
@@ -113,7 +113,7 @@
         <activity
             android:name=".VideoPlayerActivity"
             android:exported="false"
-            android:theme="@style/Theme.DarkNama.FullScreen"
+            android:theme="@style/Theme.Liquid.FullScreen"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:screenOrientation="landscape"
             android:supportsPictureInPicture="false"

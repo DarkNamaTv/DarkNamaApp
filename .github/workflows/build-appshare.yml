@@ -137,20 +137,20 @@ jobs:
         run: |
           mkdir -p release
           cp app/build/outputs/apk/release/app-universal-release.apk \
-             release/DarkNama-${TAG_NAME}-universal.apk
+             release/Liquid-${TAG_NAME}.apk
 
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG_NAME }}
-          name: Release ${{ env.TAG_NAME }}
+          name: Liquid ${{ env.TAG_NAME }}
           draft: false
           prerelease: false
           files: |
-            release/DarkNama-${{ env.TAG_NAME }}-universal.apk
+            release/Liquid-${{ env.TAG_NAME }}.apk
           body: |
-            ## DarkNama Release ${{ env.TAG_NAME }}
+            ## Liquid Release ${{ env.TAG_NAME }}
 
             **App version:** ${{ env.APP_VERSION_NAME }}
 
@@ -160,10 +160,10 @@ jobs:
             - New features and bug fixes
 
             ### Download Options
-            - [Universal APK (all architectures)](https://github.com/${{ github.repository }}/releases/download/${{ env.TAG_NAME }}/DarkNama-${{ env.TAG_NAME }}-universal.apk) - Compatible with all devices
+            - [Universal APK (all architectures)](https://github.com/${{ github.repository }}/releases/download/${{ env.TAG_NAME }}/Liquid-${{ env.TAG_NAME }}.apk) - Compatible with all devices
 
             ### Installation
             1. Download the appropriate APK file for your device
             2. Enable "Install from unknown sources" in your device settings
             3. Open and install the APK
-            4. Launch DarkNama and enjoy your movies!
+            4. Launch Liquid and enjoy your movies!

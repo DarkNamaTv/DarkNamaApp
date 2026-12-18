@@ -46,11 +46,11 @@ val resolvedVersionCode: Int = (project.findProperty("appVersionCode") as String
     }
 
 android {
-    namespace = "com.dark.darknama"
+    namespace = "com.magickamy.liquid"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dark.darknama"
+        applicationId = "com.magickamy.liquid"
         // Supported Android versions: Android 8.0 (API 24) and higher
         // Android 7.0 (API 23) and earlier are not supported
         minSdk = 24

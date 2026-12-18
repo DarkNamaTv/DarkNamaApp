@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.DarkNama" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Liquid" parent="android:Theme.Material.Light.NoActionBar" />
     
-    <style name="Theme.DarkNama.FullScreen" parent="Theme.DarkNama">
+    <style name="Theme.Liquid.FullScreen" parent="Theme.Liquid">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowFullscreen">true</item>
