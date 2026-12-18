@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.CircularProgressIndicator
@@ -278,6 +279,7 @@ fun PodcastsScreen(
                                     result = result,
                                     loading = feedUrl != null && state.busyFeedUrl == feedUrl,
                                     onOpen = { viewModel.openSearchResult(result) },
+                                    onDismiss = { viewModel.dismissRecommendation(result) },
                                 )
                             }
                         }
@@ -314,6 +316,7 @@ fun PodcastsScreen(
 private fun PodcastLibrarySquareCard(
     show: PodcastEntity,
     onOpen: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     Column(
         modifier = Modifier.width(156.dp).aspectRatio(1f)
@@ -347,8 +350,14 @@ private fun PodcastSearchSquareCard(
         AsyncImage(model = result.artworkUrl, contentDescription = null,
             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(13.dp)),
             contentScale = ContentScale.Crop)
-        Text(result.title, style = MaterialTheme.typography.labelLarge, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(result.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Not interested",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            }
+        }
         Text(result.author.orEmpty(), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
