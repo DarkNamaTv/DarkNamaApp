@@ -274,7 +274,7 @@ fun PodcastsScreen(
                                         item.episode,
                                         item.show,
                                         listOf(item.episode),
-                                        item.state.positionMs,
+                                        if (item.state.completed) 0L else item.state.positionMs,
                                     )
                                 }
                             }
