@@ -101,12 +101,21 @@ android {
             if (keystorePropertiesFile.exists()) {
                 keystoreProperties.load(FileInputStream(keystorePropertiesFile))
             }
-            val storeFilePath = keystoreProperties.getProperty("storeFile") ?: "keystore/debug.keystore"
-            signingConfig = if (file(storeFilePath).exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            val requiredSigningValues = listOf("storeFile", "storePassword", "keyPassword", "keyAlias")
+            val missingSigningValues = requiredSigningValues.filter {
+                keystoreProperties.getProperty(it).isNullOrBlank()
             }
+            if (!keystorePropertiesFile.isFile || missingSigningValues.isNotEmpty()) {
+                throw GradleException(
+                    "Release signing is not configured. Missing key.properties values: " +
+                        missingSigningValues.joinToString().ifBlank { "key.properties file" }
+                )
+            }
+            val releaseStoreFile = file(keystoreProperties.getProperty("storeFile")!!)
+            if (!releaseStoreFile.isFile) {
+                throw GradleException("Release keystore not found: ${releaseStoreFile.absolutePath}")
+            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
