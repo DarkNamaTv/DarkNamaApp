@@ -76,7 +76,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                     topics.flatMap { topic -> repository.search(topic, 12).map { it.copy(discoveryTopics = setOf(topic)) } }
                 }
                 val ranked = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.rank(candidates, profile).take(30)
-                val books = audiobookSearch.recommendations(topics)
+                val books = runCatching { audiobookSearch.recommendations(topics) }.getOrDefault(emptyList())
                 val rankedBooks = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine
                     .rankAudiobooks(books, profile).take(20)
                 _state.update {
