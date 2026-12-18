@@ -395,7 +395,7 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
                     drawRect(Brush.verticalGradient(listOf(Color(0xFF191C21), Color(0xFF090B0E))))
                 })
                 if (hasWallpaper) {
-                    WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur)
+                    WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur, settings.wallpaperDim)
                 }
                 Box(Modifier.fillMaxSize().drawBehind {
                     drawRect(Brush.radialGradient(
@@ -416,7 +416,7 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
 /** The chosen wallpaper with a Gaussian blur of strength [blur] (0..1). The blur is computed
  * once per setting off the UI thread, so scrolling costs nothing extra, even on a weak TV chip. */
 @Composable
-private fun WallpaperLayer(version: Long, blur: Float) {
+private fun WallpaperLayer(version: Long, blur: Float, dim: Float) {
     val context = LocalContext.current
     val screen = LocalConfiguration.current
     val source by produceState<Bitmap?>(null, version) {
@@ -441,10 +441,14 @@ private fun WallpaperLayer(version: Long, blur: Float) {
                 // Slight zoom keeps the edges outside the screen.
                 .graphicsLayer { scaleX = WALLPAPER_ZOOM; scaleY = WALLPAPER_ZOOM }
         )
-        // Even dimming so white text stays readable on bright photos.
+        // Keep the existing readability gradient and blend the adjustable black overlay.
+        // At 1f the wallpaper is fully black.
+        val dimAmount = dim.coerceIn(0f, 1f)
+        fun dimmed(base: Float) = 1f - (1f - base) * (1f - dimAmount)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-            Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.18f),
-            Color.Black.copy(alpha = 0.50f)))))
+            Color.Black.copy(alpha = dimmed(0.40f)),
+            Color.Black.copy(alpha = dimmed(0.18f)),
+            Color.Black.copy(alpha = dimmed(0.50f))))))
     }
 }
 
