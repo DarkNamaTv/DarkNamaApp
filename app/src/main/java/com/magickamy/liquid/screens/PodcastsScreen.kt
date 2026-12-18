@@ -137,8 +137,13 @@ fun PodcastsScreen(
             PodcastEpisodesPanel(
                 show = selectedShow,
                 episodes = state.episodes,
+                isSubscribed = state.subscriptions.any { it.feedKey == selectedShow.feedKey },
+                loading = state.busyFeedUrl == selectedShow.feedUrl,
                 onBack = viewModel::closeShow,
-                onPlay = { episode -> audioPlayer.playPodcastEpisode(episode, selectedShow, state.episodes) },
+                onPlay = { episode, ordered -> audioPlayer.playPodcastEpisode(episode, selectedShow, ordered) },
+                onFollow = { viewModel.follow(selectedShow) },
+                onRemove = { viewModel.unsubscribe(selectedShow.feedKey) },
+                onRefresh = { viewModel.refresh(selectedShow) },
             )
         } else if (section == AudioSection.MUSIC) {
             val music = audioState.library.filter { it.sourceType == "MUSIC" }
@@ -253,10 +258,7 @@ fun PodcastsScreen(
                             items(state.subscriptions, key = { "subscription-${it.feedKey}" }) { show ->
                                 PodcastLibrarySquareCard(
                                     show = show,
-                                    loading = state.busyFeedUrl == show.feedUrl,
                                     onOpen = { viewModel.openShow(show) },
-                                    onRefresh = { viewModel.refresh(show) },
-                                    onRemove = { viewModel.unsubscribe(show.feedKey) },
                                 )
                             }
                         }
@@ -278,9 +280,8 @@ fun PodcastsScreen(
                                 val isSubscribed = feedUrl != null && FeedKey.normalizeUrl(feedUrl) in subscribedUrls
                                 PodcastSearchSquareCard(
                                     result = result,
-                                    subscribed = isSubscribed,
                                     loading = feedUrl != null && state.busyFeedUrl == feedUrl,
-                                    onSubscribe = { viewModel.subscribe(result) },
+                                    onOpen = { viewModel.openSearchResult(result) },
                                 )
                             }
                         }
@@ -315,10 +316,7 @@ fun PodcastsScreen(
 @Composable
 private fun PodcastLibrarySquareCard(
     show: PodcastEntity,
-    loading: Boolean,
     onOpen: () -> Unit,
-    onRefresh: () -> Unit,
-    onRemove: () -> Unit,
 ) {
     Column(
         modifier = Modifier.width(156.dp).aspectRatio(1f)
@@ -333,28 +331,20 @@ private fun PodcastLibrarySquareCard(
             overflow = TextOverflow.Ellipsis)
         Text(stringResource(R.string.podcasts_episode_count, show.episodeCount),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            LiqueedButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.weight(1f)) {
-                if (loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                else Text("Refresh", color = Color.White, maxLines = 1)
-            }
-            LiqueedButton(onClick = onRemove, enabled = !loading, modifier = Modifier.weight(1f)) {
-                Text("Remove", color = Color.White, maxLines = 1)
-            }
-        }
     }
 }
 
 @Composable
 private fun PodcastSearchSquareCard(
     result: PodcastSearchResult,
-    subscribed: Boolean,
     loading: Boolean,
-    onSubscribe: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     Column(
         modifier = Modifier.width(156.dp).aspectRatio(1f)
-            .liqueedSurface(RoundedCornerShape(20.dp), Liqueed.Control).padding(10.dp),
+            .liqueedSurface(RoundedCornerShape(20.dp), Liqueed.Control)
+            .clickable(enabled = result.feedUrl != null && !loading, onClick = onOpen)
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         AsyncImage(model = result.artworkUrl, contentDescription = null,
@@ -364,12 +354,7 @@ private fun PodcastSearchSquareCard(
             overflow = TextOverflow.Ellipsis)
         Text(result.author.orEmpty(), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        LiqueedButton(onClick = onSubscribe,
-            enabled = !subscribed && !loading && result.feedUrl != null, modifier = Modifier.fillMaxWidth()) {
-            if (loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-            else Text(stringResource(if (subscribed) R.string.podcasts_added else R.string.podcasts_add),
-                color = Color.White, maxLines = 1)
-        }
+        if (loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
     }
 }
 
@@ -411,28 +396,91 @@ private fun MusicFolderTrackRow(track: AudioTrackEntity, onClick: () -> Unit) {
 private fun ColumnScope.PodcastEpisodesPanel(
     show: PodcastEntity,
     episodes: List<PodcastEpisodeEntity>,
+    isSubscribed: Boolean,
+    loading: Boolean,
     onBack: () -> Unit,
-    onPlay: (PodcastEpisodeEntity) -> Unit,
+    onPlay: (PodcastEpisodeEntity, List<PodcastEpisodeEntity>) -> Unit,
+    onFollow: () -> Unit,
+    onRemove: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
+    var reverseOrder by remember(show.feedKey) { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
+    val orderedEpisodes = if (reverseOrder) episodes.reversed() else episodes
     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             LiqueedButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(show.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(8.dp))
+            Text(show.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(22.dp), Liqueed.Frosted)
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AsyncImage(model = show.imageUrl, contentDescription = null,
+                modifier = Modifier.size(82.dp).clip(RoundedCornerShape(18.dp)),
+                contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(show.author ?: show.title, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(show.description.ifBlank { "No description available." },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 5, overflow = TextOverflow.Ellipsis)
+            }
+            Box {
+                IconButton(onClick = { showOptions = true }, enabled = !loading) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                }
+                DropdownMenu(expanded = showOptions, onDismissRequest = { showOptions = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (isSubscribed) "Unfollow / Remove" else "Follow") },
+                        onClick = {
+                            showOptions = false
+                            if (isSubscribed) onRemove() else onFollow()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Refresh channel") },
+                        onClick = { showOptions = false; onRefresh() },
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
                 Text(stringResource(R.string.podcasts_episode_count, episodes.size),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (reverseOrder) "Oldest first" else "Newest first",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LiqueedButton(onClick = { episodes.firstOrNull()?.let(onPlay) }, enabled = episodes.isNotEmpty()) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.audio_play_all), color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { reverseOrder = !reverseOrder }) {
+                    Icon(Icons.Default.Sort, contentDescription = "Reverse episode order")
+                }
+                LiqueedButton(
+                    onClick = { orderedEpisodes.firstOrNull()?.let { onPlay(it, orderedEpisodes) } },
+                    enabled = orderedEpisodes.isNotEmpty(),
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.audio_play_all), color = Color.White)
+                }
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(episodes, key = { it.episodeKey }) { episode ->
+            items(orderedEpisodes, key = { it.episodeKey }) { episode ->
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .liqueedSurface(RoundedCornerShape(18.dp), Liqueed.Control)
@@ -441,8 +489,8 @@ private fun ColumnScope.PodcastEpisodesPanel(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(episode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(episode.title, style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(
                                 episode.publishedMs?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) },
@@ -452,7 +500,7 @@ private fun ColumnScope.PodcastEpisodesPanel(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    LiqueedButton(onClick = { onPlay(episode) }) {
+                    LiqueedButton(onClick = { onPlay(episode, orderedEpisodes) }) {
                         Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.audio_play))
                     }
                 }
