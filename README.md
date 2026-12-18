@@ -1,7 +1,7 @@
 # Liquid - Movie & TV Series Streaming Application
 
 <p align="center">
-  <img src="darknama-banner.svg" alt="Liquid" width="99%"/>
+  <img src="liquid-banner.svg" alt="Liquid" width="99%"/>
 </p>
 
 <div align="center">
@@ -345,7 +345,7 @@ When watching videos on Android TV, you can control playback using your remote c
 <div align="center">
 
 <p align="center">
-  <img src="darknama-banner2.svg" alt="Liquid" width="100%"/>
+  <img src="liquid-banner2.svg" alt="Liquid" width="100%"/>
 </p>
 ---
 
