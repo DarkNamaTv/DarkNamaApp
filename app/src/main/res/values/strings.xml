@@ -546,4 +546,5 @@
     <string name="podcast_category_true_crime">True Crime</string>
     <string name="podcast_category_health">Health</string>
     <string name="podcast_category_business">Business</string>
+    <string name="wallpaper_dim">Wallpaper darkening</string>
 </resources>
