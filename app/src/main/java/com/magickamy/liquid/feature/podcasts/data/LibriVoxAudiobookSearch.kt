@@ -31,7 +31,9 @@ class LibriVoxAudiobookSearch(
             val batches = if (queries.isEmpty()) {
                 listOf(fetch(limit = limit, sortOrder = "desc"))
             } else {
-                queries.map { topic -> fetch(genre = topic, limit = 20).map { it.copy(discoveryTopics = setOf(topic)) } }
+                queries.map { topic ->
+                    fetch(genre = topic, limit = 20).map { it.copy(discoveryTopics = setOf(topic)) }
+                }
             }
             val matched = batches.flatten().distinctBy { it.id }
             (if (matched.isEmpty() && queries.isNotEmpty()) fetch(limit = limit, sortOrder = "desc") else matched)
@@ -55,7 +57,8 @@ class LibriVoxAudiobookSearch(
         val request = Request.Builder().url(url).header("Accept", "application/json").build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Audiobook catalog failed: HTTP ${response.code}")
-            val body = response.body?.string() ?: throw IOException("Audiobook catalog returned an empty response")
+            val body = response.body?.string()
+                ?: throw IOException("Audiobook catalog returned an empty response")
             val root = JSONObject(body)
             val books = root.optJSONArray("books") ?: root.optJSONArray("audiobooks")
                 ?: return emptyList()
@@ -66,7 +69,7 @@ class LibriVoxAudiobookSearch(
                     val title = item.optString("title").trim()
                     val rss = item.optString("url_rss").trim()
                     if (id <= 0L || title.isBlank() || rss.isBlank()) continue
-                    val authors = names(item.opt("authors"))
+                    val authors = names(item.opt("authors")).joinToString(", ")
                     val genres = names(item.opt("genres")).toSet()
                     add(
                         AudiobookSearchResult(
@@ -86,13 +89,21 @@ class LibriVoxAudiobookSearch(
         }
     }
 
-    private fun names(value: Any?): String = when (value) {
+    private fun names(value: Any?): List<String> = when (value) {
         is JSONArray -> (0 until value.length()).mapNotNull { index ->
-            val item = value.optJSONObject(index)
-            item?.let { it.optString("name").takeIf(String::isNotBlank) ?: it.optString("first_name").plus(" ").plus(it.optString("last_name")) }
-                ?: value.optString(index).takeIf(String::isNotBlank)
-        }.joinToString(", ")
-        is JSONObject -> value.optString("name")
-        else -> value?.toString().orEmpty()
-    }.trim()
+            when (val item = value.opt(index)) {
+                is JSONObject -> {
+                    val fullName = item.optString("name").trim()
+                    val first = item.optString("first_name").trim()
+                    val last = item.optString("last_name").trim()
+                    (fullName.ifBlank { listOf(first, last).filter(String::isNotBlank).joinToString(" ") })
+                        .takeIf(String::isNotBlank)
+                }
+                else -> item?.toString()?.trim()?.takeIf(String::isNotBlank)
+            }
+        }
+        is JSONObject -> listOf(value.optString("name").trim()).filter(String::isNotBlank)
+        is String -> value.split(',').map(String::trim).filter(String::isNotBlank)
+        else -> emptyList()
+    }
 }
