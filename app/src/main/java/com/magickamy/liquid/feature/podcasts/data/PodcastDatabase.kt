@@ -62,6 +62,15 @@ data class PodcastEpisodeStateEntity(
     val updatedAtMs: Long,
 )
 
+@Entity(tableName = "podcast_recommendation_events", indices = [Index("createdAtMs"), Index("feedKey")])
+data class PodcastRecommendationEventEntity(
+    @PrimaryKey(autoGenerate = true) val eventId: Long = 0,
+    val feedKey: String,
+    val action: String,
+    val topics: String,
+    val createdAtMs: Long,
+)
+
 @Entity(tableName = "podcast_queue", indices = [Index(value = ["position"], unique = true)])
 data class PodcastQueueEntity(
     @PrimaryKey(autoGenerate = true) val queueId: Long = 0,
@@ -224,6 +233,15 @@ interface PodcastDao {
     fun observeLibrary(): Flow<List<PodcastEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putRecommendationEvent(event: PodcastRecommendationEventEntity)
+
+    @Query("SELECT * FROM podcast_recommendation_events ORDER BY createdAtMs DESC LIMIT 500")
+    suspend fun recommendationEvents(): List<PodcastRecommendationEventEntity>
+
+    @Query("DELETE FROM podcast_recommendation_events WHERE createdAtMs < :cutoffMs")
+    suspend fun pruneRecommendationEvents(cutoffMs: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSubscription(subscription: PodcastSubscriptionEntity)
 
     @Query("DELETE FROM podcast_subscriptions WHERE feedKey = :feedKey")
@@ -316,8 +334,9 @@ interface PodcastDao {
         AudioQueueEntity::class,
         AudioPlaylistEntity::class,
         AudioPlaylistTrackEntity::class,
+        PodcastRecommendationEventEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class PodcastDatabase : RoomDatabase() {
@@ -371,6 +390,20 @@ abstract class PodcastDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS podcast_recommendation_events (
+                    eventId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    feedKey TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    topics TEXT NOT NULL,
+                    createdAtMs INTEGER NOT NULL
+                )""".trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_podcast_recommendation_events_createdAtMs ON podcast_recommendation_events(createdAtMs)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_podcast_recommendation_events_feedKey ON podcast_recommendation_events(feedKey)")
+            }
+        }
+
         @Volatile private var instance: PodcastDatabase? = null
 
         fun get(context: Context): PodcastDatabase = instance ?: synchronized(this) {
@@ -378,7 +411,7 @@ abstract class PodcastDatabase : RoomDatabase() {
                 context.applicationContext,
                 PodcastDatabase::class.java,
                 "podcasts.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
         }
     }
 }
