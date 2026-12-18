@@ -105,7 +105,7 @@ internal object PosterTextMask {
                 count++
             }
         }
-        if (count == 0L) return intArrayOf(127, 127, 127)
+        if (count == 0) return intArrayOf(127, 127, 127)
         return intArrayOf((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
     }
 }
