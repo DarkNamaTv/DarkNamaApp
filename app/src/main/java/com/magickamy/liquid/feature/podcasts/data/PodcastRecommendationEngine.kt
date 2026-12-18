@@ -52,6 +52,14 @@ object PodcastRecommendationEngine {
         return Profile(weights)
     }
 
+    fun rankAudiobooks(results: List<AudiobookSearchResult>, profile: Profile): List<AudiobookSearchResult> =
+        results.distinctBy { it.id }.sortedByDescending { book ->
+            val matched = topicsFor(listOfNotNull(book.title, book.author, book.description).joinToString(" ")) +
+                book.genres.flatMap(::topicsFor) + book.discoveryTopics
+            val affinity = matched.sumOf { profile.weights[it] ?: 0.0 }
+            affinity
+        }
+
     fun rank(results: List<PodcastSearchResult>, profile: Profile): List<PodcastSearchResult> {
         if (profile.weights.isEmpty()) return results.distinctBy { it.collectionId }
         return results.distinctBy { it.collectionId }.sortedByDescending { result ->
