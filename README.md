@@ -7,22 +7,22 @@
 <div align="center">
 
   <!-- Downloads -->
-  <img src="https://img.shields.io/github/downloads/Magickamy/LiquidR/total?label=Downloads&style=for-the-badge" alt="Downloads Badge">
+  <img src="https://img.shields.io/github/downloads/Magickamy/DarkNamaR/total?label=Downloads&style=for-the-badge" alt="Downloads Badge">
 
   <!-- Main language -->
-  <img src="https://img.shields.io/github/languages/top/Magickamy/LiquidR?color=blue&label=Kotlin&style=for-the-badge" alt="Language">
+  <img src="https://img.shields.io/github/languages/top/Magickamy/DarkNamaR?color=blue&label=Kotlin&style=for-the-badge" alt="Language">
 
   <!-- License -->
-  <img src="https://img.shields.io/github/license/Magickamy/LiquidR?style=for-the-badge" alt="License">
+  <img src="https://img.shields.io/github/license/Magickamy/DarkNamaR?style=for-the-badge" alt="License">
 
   <!-- Stars -->
-  <img src="https://img.shields.io/github/stars/Magickamy/LiquidR?style=for-the-badge" alt="Stars">
+  <img src="https://img.shields.io/github/stars/Magickamy/DarkNamaR?style=for-the-badge" alt="Stars">
 
   <!-- Issues -->
-  <img src="https://img.shields.io/github/issues/Magickamy/LiquidR?style=for-the-badge" alt="Issues">
+  <img src="https://img.shields.io/github/issues/Magickamy/DarkNamaR?style=for-the-badge" alt="Issues">
 
   <!-- Build Status -->
-  <img src="https://img.shields.io/github/actions/workflow/status/Magickamy/LiquidR/build-appshare.yml?label=Build&style=for-the-badge" alt="Build Status">
+  <img src="https://img.shields.io/github/actions/workflow/status/Magickamy/DarkNamaR/build-appshare.yml?label=Build&style=for-the-badge" alt="Build Status">
 
   <!-- Min Android Version -->
   <img src="https://img.shields.io/badge/Android-7.0%2B-green?style=for-the-badge&logo=android" alt="Min Android">
@@ -40,7 +40,7 @@ Liquid is a modern Android streaming application built with Jetpack Compose and 
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/⬇️%20Download-APK-purple?style=for-the-badge&logo=android)](https://github.com/Magickamy/LiquidR/releases/latest/download/Liquid.apk)
+[![Download](https://img.shields.io/badge/⬇️%20Download-APK-purple?style=for-the-badge&logo=android)](https://github.com/Magickamy/DarkNamaR/releases/latest)
 
 </div>
 
@@ -130,7 +130,7 @@ Liquid supports Android 8.0 (API level 24) and higher. The app is optimized for:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/Magickamy/LiquidR.git
+   git clone https://github.com/Magickamy/DarkNamaR.git
    ```
 
 2. Open the project in Android Studio
@@ -351,8 +351,8 @@ When watching videos on Android TV, you can control playback using your remote c
 
 ### 📊 Downloads History
 
-![GitHub all releases](https://img.shields.io/github/downloads/Magickamy/LiquidR/total?style=for-the-badge&label=Total%20Downloads)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/Magickamy/LiquidR/latest/total?style=for-the-badge&label=Latest%20Release)
+![GitHub all releases](https://img.shields.io/github/downloads/Magickamy/DarkNamaR/total?style=for-the-badge&label=Total%20Downloads)
+![GitHub release (latest by date)](https://img.shields.io/github/downloads/Magickamy/DarkNamaR/latest/total?style=for-the-badge&label=Latest%20Release)
 
 </div>
 
