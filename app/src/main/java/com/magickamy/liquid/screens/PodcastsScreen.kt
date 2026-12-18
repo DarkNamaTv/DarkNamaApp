@@ -98,7 +98,7 @@ fun PodcastsScreen(
         if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
             audioPlayer.scanDeviceMusic()
         }
-        if (state.results.isEmpty()) viewModel.search("top podcasts")
+        if (state.results.isEmpty()) viewModel.loadRecommendations()
     }
 
     Column(
@@ -137,7 +137,7 @@ fun PodcastsScreen(
                 isSubscribed = state.subscriptions.any { it.feedKey == selectedShow.feedKey },
                 loading = state.busyFeedUrl == selectedShow.feedUrl,
                 onBack = viewModel::closeShow,
-                onPlay = { episode, ordered -> audioPlayer.playPodcastEpisode(episode, selectedShow, ordered) },
+                onPlay = { episode, ordered -> viewModel.recordInteraction(selectedShow, "PLAY"); audioPlayer.playPodcastEpisode(episode, selectedShow, ordered) },
                 onFollow = { viewModel.follow(selectedShow) },
                 onRemove = { viewModel.unsubscribe(selectedShow.feedKey) },
                 onRefresh = { viewModel.refresh(selectedShow) },
@@ -298,6 +298,7 @@ fun PodcastsScreen(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(categories) { (label, query) ->
                             PodcastCategorySquareCard(label) {
+                                viewModel.recordTopicInterest(query)
                                 viewModel.setQuery(query)
                                 viewModel.search()
                             }
