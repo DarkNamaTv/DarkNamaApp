@@ -199,7 +199,7 @@ object PosterCutout {
             val dy = max(0, max(a.top - (b.top + b.height), b.top - (a.top + a.height)))
             return kotlin.math.sqrt((dx * dx + dy * dy).toFloat())
         }
-        val related = parts.filter { it === primary || gap(primary, it) <= joinDistance }
+        val related = (parts + primary).distinct().filter { it === primary || gap(primary, it) <= joinDistance }
         val composite = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composite)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
