@@ -44,7 +44,7 @@ import kotlin.math.min
  */
 object PosterCutout {
     private const val RETRY_AFTER_MS = 60_000L
-    private const val CACHE_VERSION = "v4"
+    private const val CACHE_VERSION = "v5"
     private const val MAX_EDGE = 1500
     private const val MIN_SUBJECT_AREA = 0.008f
 
@@ -148,6 +148,7 @@ object PosterCutout {
             val width: Int, val height: Int, val score: Float
         )
         val parts = mutableListOf<Part>()
+        val subjectParts = mutableListOf<Part>()
 
         result.subjects.forEach { subject ->
             val bitmap = subject.bitmap ?: return@forEach
@@ -160,7 +161,9 @@ object PosterCutout {
             val distance = kotlin.math.sqrt(dx * dx + dy * dy) / 0.7072f
             val score = kotlin.math.sqrt(area.coerceIn(0f, 1f)) * 0.78f +
                 (1f - distance.coerceIn(0f, 1f)) * 0.22f
-            parts += Part(bitmap, subject.startX, subject.startY, subject.width, subject.height, score)
+            val part = Part(bitmap, subject.startX, subject.startY, subject.width, subject.height, score)
+            parts += part
+            subjectParts += part
         }
 
         // OCR contributes glyph-shaped masks, not rectangular crops. Nearby lettering
@@ -178,7 +181,8 @@ object PosterCutout {
         }
 
         if (parts.isEmpty()) return result.foregroundBitmap
-        val primary = parts.maxByOrNull { it.score } ?: return result.foregroundBitmap
+        // Anchor on a detected person/object whenever possible; text-only posters use OCR as anchor.
+        val primary = (subjectParts.ifEmpty { parts }).maxByOrNull { it.score } ?: return result.foregroundBitmap
         val joinDistance = max(48f, max(source.width, source.height) * 0.18f)
         fun gap(a: Part, b: Part): Float {
             val dx = max(0, max(a.left - (b.left + b.width), b.left - (a.left + a.width)))
