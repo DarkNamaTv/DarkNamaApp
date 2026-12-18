@@ -366,7 +366,7 @@
     <string name="greeting_evening">عصر بخیر</string>
     <string name="greeting_night">شب بخیر</string>
     <string name="app_launch_failed">امکان باز کردن این برنامه نبود</string>
-    <string name="cutout_title">برش هوشمند پوستر</string>
+    <string name="cutout_title">برش هوشمند سوژه</string>
     <string name="cutout_retry_hint">برای تلاش دوباره فشار دهید. وضعیت: %s</string>
     <string name="notifications_title">اعلان‌ها</string>
     <string name="notifications_none">اعلان جدیدی وجود ندارد.</string>
