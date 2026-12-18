@@ -5,6 +5,12 @@
     <!-- Internet and network permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- Lets the Home screen show the video channels SmartTube publishes on Android TV. -->
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
 
@@ -44,7 +50,7 @@
         android:logo="@drawable/tv_banner"
         android:label="@string/app_name"
         android:supportsRtl="false"
-        android:theme="@style/Theme.DarkNama"
+        android:theme="@style/Theme.Liquid"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
@@ -61,7 +67,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:banner="@drawable/tv_banner"
-            android:theme="@style/Theme.DarkNama"
+            android:theme="@style/Theme.Liquid"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:hardwareAccelerated="true">
@@ -73,7 +79,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Makes DarkNama selectable as the TV's home app (launcher). -->
+            <!-- Makes Liquid selectable as the TV's home app (launcher). -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -81,7 +87,7 @@
             </intent-filter>
         </activity>
         
-        <!-- Optional: opens DarkNama on the Home button where the TV ignores other home apps. -->
+        <!-- Optional: opens Liquid on the Home button where the TV ignores other home apps. -->
         <service
             android:name=".HomeButtonService"
             android:exported="true"
@@ -95,10 +101,19 @@
                 android:resource="@xml/home_button_service" />
         </service>
 
+        <service
+            android:name=".audio.AudioPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".VideoPlayerActivity"
             android:exported="false"
-            android:theme="@style/Theme.DarkNama.FullScreen"
+            android:theme="@style/Theme.Liquid.FullScreen"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:screenOrientation="landscape"
             android:supportsPictureInPicture="false"

@@ -46,11 +46,11 @@ val resolvedVersionCode: Int = (project.findProperty("appVersionCode") as String
     }
 
 android {
-    namespace = "com.dark.darknama"
+    namespace = "com.magickamy.liquid"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dark.darknama"
+        applicationId = "com.magickamy.liquid"
         // Supported Android versions: Android 8.0 (API 24) and higher
         // Android 7.0 (API 23) and earlier are not supported
         minSdk = 24
@@ -196,6 +196,7 @@ dependencies {
     
     // ExoPlayer for video playback
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
@@ -220,6 +221,7 @@ dependencies {
     testImplementation("org.json:json:20240303")
     testImplementation("net.sf.kxml:kxml2:2.3.0")
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)

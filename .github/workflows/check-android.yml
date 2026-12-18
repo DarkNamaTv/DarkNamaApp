@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android:
-    name: Android build and unit tests
+  android-apks:
+    name: Android app and instrumentation APKs
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -25,50 +25,54 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # GitHub-hosted Ubuntu runners already include the Android SDK. Avoid
-      # downloading a second command-line tools package on every run.
-      - name: Ensure required Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          missing=()
-          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || missing+=("platforms;android-36")
-          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || missing+=("build-tools;36.0.0")
-          [[ -x "$ANDROID_HOME/platform-tools/adb" ]] || missing+=("platform-tools")
-          if (( ${#missing[@]} )); then
-            sdkmanager "${missing[@]}"
-          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
-          # Permit trusted branch pushes to populate the cache; keep PR caches read-only.
           cache-read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Build APKs and run unit tests
+      - name: Build app and instrumentation APKs with the same debug key
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew --build-cache :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
-      - name: Upload debug and instrumentation APKs
-        if: success()
+        run: ./gradlew --build-cache --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Upload app and instrumentation APKs
         uses: actions/upload-artifact@v4
         with:
-          name: darknama-test-apks-${{ github.sha }}
+          name: liquid-android-apks-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
           retention-days: 7
 
-  emulator:
-    name: Android emulator instrumentation and launch smoke test
-    needs: android
+  android-unit-tests:
+    name: Android unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - name: Download APKs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Run unit tests
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: ./gradlew --build-cache --no-daemon :app:testDebugUnitTest
+
+  emulator:
+    name: Android emulator instrumentation and launch smoke test
+    needs: [android-apks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download app and instrumentation APKs
         uses: actions/download-artifact@v4
         with:
-          name: darknama-test-apks-${{ github.sha }}
+          name: liquid-android-apks-${{ github.sha }}
           path: ci-apks
       - name: Cache emulator system image
         uses: actions/cache@v4
@@ -83,7 +87,6 @@ jobs:
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
-          ls -l /dev/kvm
       - name: Run instrumentation tests and launch app on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -95,8 +98,7 @@ jobs:
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            bash -euo pipefail -c "APP_APK=\$(find ci-apks -name app-debug.apk -print -quit); TEST_APK=\$(find ci-apks -name '*androidTest*.apk' -print -quit); test -n \"\$APP_APK\" && test -n \"\$TEST_APK\"; adb install -r \"\$APP_APK\"; adb install -r \"\$TEST_APK\"; TEST_OUTPUT=\$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1); printf '%s\\n' \"\$TEST_OUTPUT\"; printf '%s\\n' \"\$TEST_OUTPUT\" | grep -Eq 'OK \\([0-9]+ tests?\\)'; adb shell am force-stop com.dark.darknama; adb shell monkey -p com.dark.darknama 1; for attempt in \$(seq 1 15); do if adb shell pidof com.dark.darknama >/dev/null 2>&1; then echo APP_LAUNCH_SMOKE_TEST=PASS; exit 0; fi; sleep 1; done; echo APP_LAUNCH_SMOKE_TEST=FAIL; adb logcat -d -t 2000; exit 1"
+          script: bash .github/scripts/emulator-smoke.sh
 
   backend:
     name: Backend tests and Worker build
@@ -118,7 +120,7 @@ jobs:
       - name: Upload built Worker bundle
         uses: actions/upload-artifact@v4
         with:
-          name: darknama-worker-bundle-${{ github.sha }}
+          name: liquid-worker-bundle-${{ github.sha }}
           path: backend/dist/worker.js
           if-no-files-found: error
           retention-days: 3

@@ -1,7 +1,7 @@
-# DarkNama - Movie & TV Series Streaming Application
+# Liquid - Movie & TV Series Streaming Application
 
 <p align="center">
-  <img src="darknama-banner.svg" alt="DarkNama" width="99%"/>
+  <img src="liquid-banner.svg" alt="Liquid" width="99%"/>
 </p>
 
 <div align="center">
@@ -34,13 +34,13 @@
 
 ---
 
-DarkNama is a modern Android streaming application built with Jetpack Compose and Kotlin. The app provides a sleek user interface for browsing movies and TV series, playing videos, and customizing the viewing experience. With a focus on user experience and performance, DarkNama delivers high-quality streaming content in an intuitive and visually appealing interface.
+Liquid is a modern Android streaming application built with Jetpack Compose and Kotlin. The app provides a sleek user interface for browsing movies and TV series, playing videos, and customizing the viewing experience. With a focus on user experience and performance, Liquid delivers high-quality streaming content in an intuitive and visually appealing interface.
 
-## 📦 Download Latest DarkNama APKs
+## 📦 Download Latest Liquid APKs
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/⬇️%20Download-APK-purple?style=for-the-badge&logo=android)](https://github.com/Magickamy/DarkNamaR/releases/latest/download/DarkNama.apk)
+[![Download](https://img.shields.io/badge/⬇️%20Download-APK-purple?style=for-the-badge&logo=android)](https://github.com/Magickamy/DarkNamaR/releases/latest)
 
 </div>
 
@@ -107,7 +107,7 @@ The app follows a clean architecture pattern with the following components:
 
 ## 📱 Supported Android Versions
 
-DarkNama supports Android 8.0 (API level 24) and higher. The app is optimized for:
+Liquid supports Android 8.0 (API level 24) and higher. The app is optimized for:
 
 - **Android 8.0 - 16** (API levels 24-36)
 - **Android TV** devices
@@ -345,7 +345,7 @@ When watching videos on Android TV, you can control playback using your remote c
 <div align="center">
 
 <p align="center">
-  <img src="darknama-banner2.svg" alt="DarkNama" width="100%"/>
+  <img src="liquid-banner2.svg" alt="Liquid" width="100%"/>
 </p>
 ---
 
@@ -358,7 +358,7 @@ When watching videos on Android TV, you can control playback using your remote c
 
 ## 🤝 Contributing
 
-We welcome contributions to DarkNama! Here's how you can help:
+We welcome contributions to Liquid! Here's how you can help:
 
 1. Fork the repository
 2. Create a feature branch
