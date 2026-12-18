@@ -34,6 +34,7 @@ object PodcastRecommendationEngine {
                 "COMPLETE" -> 4.0
                 "PLAY" -> 3.0
                 "OPEN" -> 1.0
+                "EXPLORE" -> 2.0
                 "DISMISS" -> -6.0
                 else -> 0.0
             }
@@ -48,7 +49,7 @@ object PodcastRecommendationEngine {
         if (profile.weights.isEmpty()) return results.distinctBy { it.collectionId }
         return results.distinctBy { it.collectionId }.sortedByDescending { result ->
             val text = listOfNotNull(result.title, result.author).joinToString(" ")
-            val matched = topicsFor(text)
+            val matched = topicsFor(text) + result.discoveryTopics
             val affinity = matched.sumOf { profile.weights[it] ?: 0.0 }
             val popularity = (result.episodeCount ?: 0).coerceAtMost(1000) / 1000.0
             affinity + popularity * 0.15
