@@ -2,6 +2,7 @@ package com.magickamy.liquid.feature.podcasts.data
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
@@ -31,7 +32,7 @@ data class PodcastEntity(
     val episodeCount: Int,
     val refreshedAtMs: Long,
     /** PODCAST and AUDIOBOOK records share the playback engine but remain query-isolated. */
-    val contentType: String = "PODCAST",
+    @ColumnInfo(defaultValue = "'PODCAST'") val contentType: String = "PODCAST",
 )
 
 @Entity(tableName = "podcast_episodes", indices = [Index("feedKey")])
