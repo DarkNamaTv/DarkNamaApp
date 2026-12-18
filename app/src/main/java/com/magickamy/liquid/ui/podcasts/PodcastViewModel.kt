@@ -82,6 +82,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                     ),
                 )
                 dao.pruneRecommendationEvents(System.currentTimeMillis() - 180L * 24 * 60 * 60 * 1000)
+                if (action == "PLAY" || action == "FOLLOW") loadRecommendations()
             }
         }
     }
@@ -104,6 +105,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             _state.update { it.copy(results = it.results.filterNot { item -> item.collectionId == result.collectionId }) }
+            loadRecommendations()
         }
     }
 
