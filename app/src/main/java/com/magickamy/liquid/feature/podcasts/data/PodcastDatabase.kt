@@ -135,6 +135,12 @@ data class AudioPlaylistTrackEntity(
     val addedAtMs: Long,
 )
 
+data class PodcastHistoryItem(
+    val episode: PodcastEpisodeEntity,
+    val show: PodcastEntity,
+    val state: PodcastEpisodeStateEntity,
+)
+
 @Dao
 interface PodcastDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -267,6 +273,12 @@ interface PodcastDao {
 
     @Query("SELECT * FROM podcast_episode_state WHERE episodeKey = :episodeKey LIMIT 1")
     suspend fun episodeState(episodeKey: String): PodcastEpisodeStateEntity?
+
+    @Query("SELECT * FROM podcast_episode_state")
+    fun observeEpisodeStates(): Flow<List<PodcastEpisodeStateEntity>>
+
+    @Query("SELECT * FROM podcast_episode_state WHERE positionMs > 0 ORDER BY updatedAtMs DESC LIMIT 10")
+    suspend fun recentEpisodeStates(): List<PodcastEpisodeStateEntity>
 
     @Query("SELECT * FROM podcast_queue ORDER BY position")
     fun observeQueue(): Flow<List<PodcastQueueEntity>>
