@@ -262,19 +262,18 @@ fun PodcastsScreen(
                 }
                 item { SectionHeading(stringResource(R.string.podcasts_categories), 8) }
                 item {
+                    val categories = listOf(
+                        stringResource(R.string.podcast_category_technology) to "Technology",
+                        stringResource(R.string.podcast_category_comedy) to "Comedy",
+                        stringResource(R.string.podcast_category_news) to "News",
+                        stringResource(R.string.podcast_category_education) to "Education",
+                        stringResource(R.string.podcast_category_society) to "Society & Culture",
+                        stringResource(R.string.podcast_category_true_crime) to "True Crime",
+                        stringResource(R.string.podcast_category_health) to "Health",
+                        stringResource(R.string.podcast_category_business) to "Business",
+                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(
-                            listOf(
-                                stringResource(R.string.podcast_category_technology) to "Technology",
-                                stringResource(R.string.podcast_category_comedy) to "Comedy",
-                                stringResource(R.string.podcast_category_news) to "News",
-                                stringResource(R.string.podcast_category_education) to "Education",
-                                stringResource(R.string.podcast_category_society) to "Society & Culture",
-                                stringResource(R.string.podcast_category_true_crime) to "True Crime",
-                                stringResource(R.string.podcast_category_health) to "Health",
-                                stringResource(R.string.podcast_category_business) to "Business",
-                            )
-                        ) { (label, query) ->
+                        items(categories) { (label, query) ->
                             PodcastCategorySquareCard(label) {
                                 viewModel.setQuery(query)
                                 viewModel.search()
