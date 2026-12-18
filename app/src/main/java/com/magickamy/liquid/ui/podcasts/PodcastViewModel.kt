@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 data class PodcastUiState(
     val query: String = "",
     val results: List<PodcastSearchResult> = emptyList(),
+    val audiobooks: List<com.magickamy.liquid.feature.podcasts.data.AudiobookSearchResult> = emptyList(),
     val subscriptions: List<PodcastEntity> = emptyList(),
     val selectedShow: PodcastEntity? = null,
     val episodes: List<PodcastEpisodeEntity> = emptyList(),
@@ -38,6 +39,7 @@ data class PodcastUiState(
 class PodcastViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PodcastDatabase.get(application).podcastDao()
     private val repository = PodcastRepository(dao, searchProvider = ITunesPodcastSearch())
+    private val audiobookSearch = com.magickamy.liquid.feature.podcasts.data.LibriVoxAudiobookSearch()
 
     private var episodesJob: Job? = null
     private val _state = MutableStateFlow(PodcastUiState())
@@ -74,7 +76,12 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                     topics.flatMap { topic -> repository.search(topic, 12).map { it.copy(discoveryTopics = setOf(topic)) } }
                 }
                 val ranked = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.rank(candidates, profile).take(30)
-                _state.update { it.copy(results = ranked, recommendationTopics = topics, isSearching = false) }
+                val books = audiobookSearch.recommendations(topics)
+                val rankedBooks = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine
+                    .rankAudiobooks(books, profile).take(20)
+                _state.update {
+                    it.copy(results = ranked, audiobooks = rankedBooks, recommendationTopics = topics, isSearching = false)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -121,6 +128,55 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             _state.update { it.copy(results = it.results.filterNot { item -> item.collectionId == result.collectionId }) }
+            loadRecommendations()
+        }
+    }
+
+    fun openAudiobook(book: com.magickamy.liquid.feature.podcasts.data.AudiobookSearchResult) {
+        viewModelScope.launch {
+            _state.update { it.copy(busyFeedUrl = book.rssUrl, error = null, message = null) }
+            try {
+                val key = repository.refreshFeed(book.rssUrl)
+                val show = dao.podcast(key) ?: error("Audiobook feed could not be loaded")
+                val topics = (com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.topicsFor(
+                    "${book.title} ${book.author.orEmpty()} ${book.description} ${book.genres.joinToString(" ")}",
+                ) + book.discoveryTopics)
+                if (topics.isNotEmpty()) {
+                    dao.putRecommendationEvent(
+                        com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
+                            feedKey = "audiobook:${book.id}",
+                            action = "OPEN",
+                            topics = topics.joinToString("|"),
+                            createdAtMs = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                _state.update { it.copy(busyFeedUrl = null) }
+                openShow(show)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(busyFeedUrl = null, error = error.message ?: "Could not open audiobook") }
+            }
+        }
+    }
+
+    fun dismissAudiobook(book: com.magickamy.liquid.feature.podcasts.data.AudiobookSearchResult) {
+        viewModelScope.launch {
+            val topics = (com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.topicsFor(
+                "${book.title} ${book.author.orEmpty()} ${book.description} ${book.genres.joinToString(" ")}",
+            ) + book.discoveryTopics)
+            if (topics.isNotEmpty()) {
+                dao.putRecommendationEvent(
+                    com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
+                        feedKey = "audiobook:${book.id}",
+                        action = "DISMISS",
+                        topics = topics.joinToString("|"),
+                        createdAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            _state.update { it.copy(audiobooks = it.audiobooks.filterNot { item -> item.id == book.id }) }
             loadRecommendations()
         }
     }
