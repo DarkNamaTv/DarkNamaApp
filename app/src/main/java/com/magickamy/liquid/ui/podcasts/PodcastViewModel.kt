@@ -55,7 +55,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 val profile = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.buildProfile(dao.recommendationEvents())
                 val topics = profile.topTopics(3)
                 val candidates = if (topics.isEmpty()) repository.search("top podcasts", 25) else {
-                    topics.flatMap { topic -> repository.search(topic, 12) }
+                    topics.flatMap { topic -> repository.search(topic, 12).map { it.copy(discoveryTopics = setOf(topic)) } }
                 }
                 val ranked = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.rank(candidates, profile).take(30)
                 _state.update { it.copy(results = ranked, recommendationTopics = topics, isSearching = false) }
