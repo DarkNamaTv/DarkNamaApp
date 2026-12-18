@@ -142,12 +142,13 @@ fun BottomNavigationBar(navController: NavController) {
 
 @Composable
 fun MiniAudioCapsule(navController: NavController) {
+    val entry by navController.currentBackStackEntryAsState()
     val player: AudioPlayerViewModel = viewModel()
     val state by player.state.collectAsState()
-    if (state.currentMediaId == null) return
+    if (state.currentMediaId == null || entry?.destination?.route == AppScreens.AudioPlayer.route) return
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
+        modifier = Modifier.fillMaxWidth()
             .liqueedSurface(RoundedCornerShape(24.dp), Liqueed.Frosted)
             .clickable { navController.navigate(AppScreens.AudioPlayer.route) }
             .padding(horizontal = 10.dp, vertical = 8.dp),
