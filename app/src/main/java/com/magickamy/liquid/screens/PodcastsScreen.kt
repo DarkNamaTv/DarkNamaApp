@@ -41,8 +41,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -88,7 +93,7 @@ fun PodcastsScreen(
     val subscribedUrls = state.subscriptions.map { FeedKey.normalizeUrl(it.feedUrl) }.toSet()
     val selectedShow = state.selectedShow
     var section by remember { mutableStateOf(AudioSection.PODCAST) }
-    var expandedFolders by remember { mutableStateOf(setOf<String>()) }
+    var currentFolderPath by remember { mutableStateOf("") }
 
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -137,52 +142,73 @@ fun PodcastsScreen(
             )
         } else if (section == AudioSection.MUSIC) {
             val music = audioState.library.filter { it.sourceType == "MUSIC" }
-            val folders = music.groupBy { audioState.folderByMediaId[it.mediaId] ?: "Music" }
-                .toSortedMap(String.CASE_INSENSITIVE_ORDER)
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (folders.isEmpty()) {
-                    item {
-                        EmptyPodcastState(
-                            title = stringResource(R.string.audio_no_music),
-                            subtitle = stringResource(R.string.audio_folder_access_hint),
-                        )
+            val folderPaths = music.map { (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') }
+                .distinct()
+            val prefix = if (currentFolderPath.isBlank()) "" else "$currentFolderPath/"
+            val childFolders = folderPaths.mapNotNull { path ->
+                if (!path.startsWith(prefix) || path == currentFolderPath) null
+                else path.removePrefix(prefix).substringBefore('/').takeIf(String::isNotBlank)
+            }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+            val folderTracks = music.filter {
+                (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') == currentFolderPath
+            }.sortedBy { it.title.lowercase() }
+            Column(Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (currentFolderPath.isNotBlank()) {
+                        LiqueedButton(onClick = {
+                            currentFolderPath = currentFolderPath.substringBeforeLast('/', "")
+                        }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
                     }
+                    Text(
+                        text = if (currentFolderPath.isBlank()) "Music" else "Music / $currentFolderPath",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                folders.forEach { (folderPath, tracks) ->
-                    val segments = folderPath.trim('/').split('/').filter(String::isNotBlank)
-                    val depth = (segments.size - 1).coerceAtLeast(0)
-                    val folderName = segments.lastOrNull() ?: folderPath
-                    item(key = "music-folder-$folderPath") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = (depth * 18).dp)
-                                .liqueedSurface(RoundedCornerShape(14.dp), Liqueed.Control)
-                                .clickable {
-                                    expandedFolders = if (folderPath in expandedFolders)
-                                        expandedFolders - folderPath else expandedFolders + folderPath
-                                }.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                if (folderPath in expandedFolders) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (folderPaths.isEmpty()) {
+                        item {
+                            EmptyPodcastState(
+                                title = stringResource(R.string.audio_no_music),
+                                subtitle = stringResource(R.string.audio_folder_access_hint),
                             )
-                            Text("└─", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    items(childFolders, key = { "music-folder-$prefix${it}" }) { folderName ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control)
+                                .clickable {
+                                    currentFolderPath = if (currentFolderPath.isBlank()) folderName
+                                        else "$currentFolderPath/$folderName"
+                                }.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary)
                             Text(folderName, modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleSmall, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
-                            Text(tracks.size.toString(), style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    if (folderPath in expandedFolders) {
-                        items(tracks, key = { "track-${it.mediaId}" }) { track ->
-                            MusicFolderTrackRow(track) { audioPlayer.playLibraryTrack(track) }
+                    items(folderTracks, key = { "track-${it.mediaId}" }) { track ->
+                        MusicFolderTrackRow(track) {
+                            audioPlayer.playLibraryFolderTrack(track, folderTracks)
                         }
                     }
+                    audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
                 }
-                audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
             }
         } else {
             if (selectedShow == null) Row(verticalAlignment = Alignment.CenterVertically,
