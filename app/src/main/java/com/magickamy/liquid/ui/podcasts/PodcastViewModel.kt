@@ -29,6 +29,7 @@ data class PodcastUiState(
     val episodes: List<PodcastEpisodeEntity> = emptyList(),
     val episodeStates: Map<String, PodcastEpisodeStateEntity> = emptyMap(),
     val history: List<PodcastHistoryItem> = emptyList(),
+    val audiobookHistory: List<PodcastHistoryItem> = emptyList(),
     val isSearching: Boolean = false,
     val busyFeedUrl: String? = null,
     val message: String? = null,
@@ -54,13 +55,21 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             dao.observeEpisodeStates().collect { rows ->
                 val byKey = rows.associateBy { it.episodeKey }
-                val history = rows.asSequence().filter { it.positionMs > 0L }
-                    .sortedByDescending { it.updatedAtMs }.take(10).mapNotNull { progress ->
+                val recentItems = rows.asSequence().filter { it.positionMs > 0L }
+                    .sortedByDescending { it.updatedAtMs }.mapNotNull { progress ->
                         val episode = dao.episode(progress.episodeKey) ?: return@mapNotNull null
                         val show = dao.podcast(episode.feedKey) ?: return@mapNotNull null
                         PodcastHistoryItem(episode, show, progress)
                     }.toList()
-                _state.update { it.copy(episodeStates = byKey, history = history) }
+                val history = recentItems.filter { it.show.contentType == "PODCAST" }.take(10)
+                val audiobookHistory = recentItems.filter { it.show.contentType == "AUDIOBOOK" }.take(10)
+                _state.update {
+                    it.copy(
+                        episodeStates = byKey,
+                        history = history,
+                        audiobookHistory = audiobookHistory,
+                    )
+                }
             }
         }
     }
@@ -142,7 +151,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _state.update { it.copy(busyFeedUrl = book.rssUrl, error = null, message = null) }
             try {
-                val key = repository.refreshFeed(book.rssUrl)
+                val key = repository.refreshFeed(book.rssUrl, contentType = "AUDIOBOOK")
                 val show = dao.podcast(key) ?: error("Audiobook feed could not be loaded")
                 val topics = (com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.topicsFor(
                     "${book.title} ${book.author.orEmpty()} ${book.description} ${book.genres.joinToString(" ")}",
