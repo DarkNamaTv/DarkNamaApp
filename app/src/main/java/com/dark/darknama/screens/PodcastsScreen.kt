@@ -112,8 +112,7 @@ fun PodcastsScreen(
         }
         if (selectedShow == null) {
             Row(
-                modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(28.dp), Liqueed.Frosted)
-                    .padding(5.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 LiqueedButton(
@@ -135,20 +134,6 @@ fun PodcastsScreen(
                 onPlay = { episode -> audioPlayer.playPodcastEpisode(episode, selectedShow, state.episodes) },
             )
         } else if (section == AudioSection.MUSIC) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.audio_on_device), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                LiqueedButton(onClick = {
-                    if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED)
-                        audioPlayer.scanDeviceMusic()
-                    else scanPermission.launch(permission)
-                }) { Text(stringResource(R.string.audio_scan_folders), color = Color.White) }
-                LiqueedButton(onClick = audioPlayer::playAllMusic,
-                    enabled = audioState.library.any { it.sourceType == "MUSIC" }) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
-                    Text("Play all", color = Color.White)
-                }
-            }
             val music = audioState.library.filter { it.sourceType == "MUSIC" }
             val folders = music.groupBy { audioState.folderByMediaId[it.mediaId] ?: stringResource(R.string.audio_imported_folder) }
                 .toSortedMap(String.CASE_INSENSITIVE_ORDER)
