@@ -80,7 +80,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlaybackState()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = updatePlaybackState()
-        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlaybackState()
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlaybackState(forceProgressSave = !isPlaying)
         override fun onPlaybackStateChanged(playbackState: Int) = updatePlaybackState()
     }
 
@@ -431,7 +431,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    private fun updatePlaybackState() {
+    private fun updatePlaybackState(forceProgressSave: Boolean = false) {
         val player = controller
         if (player == null) {
             _state.update { it.copy(connected = false) }
@@ -465,7 +465,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 .putLong("position_ms", position)
                 .apply()
             val now = System.currentTimeMillis()
-            if (item.mediaId != lastPersistedEpisodeKey || now - lastPersistedAtMs >= 5_000L) {
+            if (item.mediaId != lastPersistedEpisodeKey || forceProgressSave || now - lastPersistedAtMs >= 5_000L) {
                 lastPersistedEpisodeKey = item.mediaId
                 lastPersistedAtMs = now
                 viewModelScope.launch {
