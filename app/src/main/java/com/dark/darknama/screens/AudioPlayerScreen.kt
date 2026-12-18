@@ -88,9 +88,6 @@ fun AudioPlayerScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-        viewModel.importLocalFiles(it)
-    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -99,22 +96,17 @@ fun AudioPlayerScreen(
         ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        item {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             if (state.currentMediaId != null) {
-                PlayerArtwork(state, onBack, viewModel::setSpeed, viewModel::setVolume)
-            } else {
-                EmptyPlayerCard(state.connected, state.error, onBack)
-            }
-        }
-
-        if (state.currentMediaId != null) {
-            item {
+                PlayerArtwork(
+                    state = state,
+                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().weight(1f),
+                )
                 PlayerInfoPanel(
                     state = state,
                     onAddToQueue = viewModel::addCurrentToQueue,
@@ -125,99 +117,8 @@ fun AudioPlayerScreen(
                     onShuffle = viewModel::toggleShuffle,
                     onRepeat = viewModel::cycleRepeat,
                 )
-            }
-            item { LyricsPanel(state) }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Default.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.audio_up_next), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.audio_track_count, state.queue.size),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state.queue.isNotEmpty()) {
-                    LiqueedButton(onClick = viewModel::clearQueue) {
-                        Icon(Icons.Default.Delete, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.audio_clear_queue))
-                    }
-                }
-            }
-        }
-
-        if (state.queue.isEmpty()) {
-            item {
-                Text(stringResource(R.string.audio_queue_empty),
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            item {
-                LazyRow(
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(state.queue, key = { it.queueId }) { entry ->
-                        QueueCard(
-                            entry = entry,
-                            selected = entry.track.mediaId == state.currentMediaId,
-                            onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
-                            onRemove = { viewModel.removeQueueItem(entry.queueId) },
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.audio_music_library), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.audio_track_count, state.library.count { it.sourceType == "MUSIC" }),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LiqueedButton(onClick = { picker.launch(arrayOf("audio/*")) }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.audio_import))
-                }
-                LiqueedButton(
-                    onClick = viewModel::playAllMusic,
-                    enabled = state.library.any { it.sourceType == "MUSIC" },
-                ) { Text(stringResource(R.string.audio_play_all)) }
-            }
-        }
-
-        val music = state.library.filter { it.sourceType == "MUSIC" }
-        if (music.isEmpty()) {
-            item {
-                Text(stringResource(R.string.audio_library_empty),
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            items(music, key = { it.mediaId }) { track ->
-                MusicTrackRow(
-                    track = track,
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                    onClick = { viewModel.playLibraryTrack(track) },
-                )
-            }
-        }
-
-        state.error?.let { message ->
-            item {
-                Text(message, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            } else {
+                EmptyPlayerCard(state.connected, state.error, onBack)
             }
         }
     }
@@ -226,14 +127,11 @@ fun AudioPlayerScreen(
 @Composable
 private fun PlayerArtwork(
     state: AudioPlayerUiState,
-    onBack: () -> Unit,
-    onSpeed: (Float) -> Unit,
-    onVolume: (Float) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var optionsExpanded by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
-            .aspectRatio(0.69f).clip(RoundedCornerShape(34.dp)),
+        modifier = modifier.clip(RoundedCornerShape(34.dp)),
+        contentAlignment = Alignment.Center,
     ) {
         if (state.artworkUri.isNullOrBlank()) {
             Box(
@@ -248,40 +146,6 @@ private fun PlayerArtwork(
         } else {
             AsyncImage(model = state.artworkUri, contentDescription = null,
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        Box(
-            Modifier.fillMaxWidth().height(116.dp).align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent))),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.24f)),
-            ) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White) }
-            Box {
-                IconButton(
-                    onClick = { optionsExpanded = true },
-                    modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.24f)),
-                ) { Icon(Icons.Default.MoreVert, contentDescription = "Playback options", tint = Color.White) }
-                DropdownMenu(expanded = optionsExpanded, onDismissRequest = { optionsExpanded = false }) {
-                    Column(Modifier.width(232.dp).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text("Playback speed", style = MaterialTheme.typography.labelLarge)
-                        Slider(value = state.speed.coerceIn(0.75f, 3f), onValueChange = onSpeed,
-                            valueRange = 0.75f..3f, steps = 8)
-                        Text(state.speed.toString() + "×", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(10.dp))
-                        Text("Volume", style = MaterialTheme.typography.labelLarge)
-                        Slider(value = state.volume, onValueChange = onVolume)
-                        Text((state.volume * 100).toInt().toString() + "%",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
         }
     }
 }
