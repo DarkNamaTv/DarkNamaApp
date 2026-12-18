@@ -304,6 +304,21 @@ fun PodcastsScreen(
                         }
                     }
                 }
+                item { SectionHeading("Audiobooks", state.audiobooks.size) }
+                if (state.audiobooks.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(state.audiobooks, key = { "audiobook-${it.id}" }) { book ->
+                                AudiobookRecommendationCard(
+                                    book = book,
+                                    loading = state.busyFeedUrl == book.rssUrl,
+                                    onOpen = { viewModel.openAudiobook(book) },
+                                    onDismiss = { viewModel.dismissAudiobook(book) },
+                                )
+                            }
+                        }
+                    }
+                }
                 item { SectionHeading(stringResource(R.string.podcasts_categories), 8) }
                 item {
                     val categories = listOf(
@@ -328,6 +343,45 @@ fun PodcastsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AudiobookRecommendationCard(
+    book: com.magickamy.liquid.feature.podcasts.data.AudiobookSearchResult,
+    loading: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.width(156.dp).aspectRatio(1f)
+            .liqueedSurface(RoundedCornerShape(20.dp), Liqueed.Control)
+            .clickable(enabled = !loading, onClick = onOpen).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            AsyncImage(
+                model = book.artworkUrl,
+                contentDescription = book.title,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)),
+                contentScale = ContentScale.Crop,
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).size(34.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Not interested",
+                    tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center).size(24.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+        }
+        Text(book.title, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        Text(book.author ?: "LibriVox", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
     }
 }
 
