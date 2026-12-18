@@ -28,6 +28,7 @@ data class PodcastUiState(
     val busyFeedUrl: String? = null,
     val message: String? = null,
     val error: String? = null,
+    val recommendationTopics: List<String> = emptyList(),
 )
 
 class PodcastViewModel(application: Application) : AndroidViewModel(application) {
@@ -46,6 +47,58 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+
+    fun loadRecommendations() {
+        viewModelScope.launch {
+            _state.update { it.copy(isSearching = true, error = null, message = null) }
+            try {
+                val profile = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.buildProfile(dao.recommendationEvents())
+                val topics = profile.topTopics(3)
+                val candidates = if (topics.isEmpty()) repository.search("top podcasts", 25) else {
+                    topics.flatMap { topic -> repository.search(topic, 12) }
+                }
+                val ranked = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.rank(candidates, profile).take(30)
+                _state.update { it.copy(results = ranked, recommendationTopics = topics, isSearching = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(isSearching = false, error = error.message ?: "Could not load recommendations") }
+            }
+        }
+    }
+
+    fun recordInteraction(show: PodcastEntity, action: String) {
+        viewModelScope.launch {
+            val topics = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.topicsFor(
+                "${show.title} ${show.author.orEmpty()} ${show.description}",
+            )
+            if (topics.isNotEmpty()) {
+                dao.putRecommendationEvent(
+                    com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
+                        feedKey = show.feedKey,
+                        action = action,
+                        topics = topics.joinToString("|"),
+                        createdAtMs = System.currentTimeMillis(),
+                    ),
+                )
+                dao.pruneRecommendationEvents(System.currentTimeMillis() - 180L * 24 * 60 * 60 * 1000)
+            }
+        }
+    }
+
+    fun recordTopicInterest(topic: String) {
+        viewModelScope.launch {
+            dao.putRecommendationEvent(
+                com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
+                    feedKey = "topic:$topic",
+                    action = "EXPLORE",
+                    topics = topic,
+                    createdAtMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
     fun openSearchResult(result: PodcastSearchResult) {
         val url = result.feedUrl ?: return
         viewModelScope.launch {
@@ -54,6 +107,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 val key = repository.refreshFeed(url)
                 val show = dao.podcast(key) ?: error("Podcast feed could not be loaded")
                 _state.update { it.copy(busyFeedUrl = null) }
+                recordInteraction(show, "OPEN")
                 openShow(show)
             } catch (error: CancellationException) {
                 throw error
@@ -68,6 +122,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             _state.update { it.copy(busyFeedUrl = show.feedUrl, error = null, message = null) }
             try {
                 repository.subscribe(show.feedUrl)
+                recordInteraction(show, "FOLLOW")
                 _state.update { it.copy(busyFeedUrl = null, message = "Podcast added to your library.") }
             } catch (error: CancellationException) {
                 throw error
@@ -120,6 +175,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val key = repository.subscribe(url)
                 val show = dao.podcast(key)
+                if (show != null) recordInteraction(show, "FOLLOW")
                 val savedOffline = show?.refreshedAtMs == 0L
                 _state.update {
                     it.copy(
