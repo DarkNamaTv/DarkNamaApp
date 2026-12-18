@@ -208,7 +208,7 @@ fun Modifier.liqueedSurface(
                             opticalThickness = t.opticalThickness,
                             perimeterLens = t.perimeterLensStrength,
                             swirl = t.swirl,
-                            edgeBandPx = (cornerPx * 0.72f).coerceAtLeast(10f),
+                            edgeBandPx = (minOf(size.width, size.height) * 0.36f).coerceAtLeast(12f),
                             sampleMinX = sampleMin.x,
                             sampleMinY = sampleMin.y,
                             sampleMaxX = sampleMax.x,
