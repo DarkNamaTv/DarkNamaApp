@@ -87,7 +87,8 @@ class PodcastRepository(
         val feed = ByteArrayInputStream(feedBytes).use { RssParser.parse(parser, it) }
         if (feed.title.isBlank()) throw IOException("Podcast feed has no title")
 
-        val feedKey = FeedKey.of(initialUrl.toString(), feed.podcastGuid)
+        val baseFeedKey = FeedKey.of(initialUrl.toString(), feed.podcastGuid)
+        val feedKey = if (contentType == "AUDIOBOOK") "audiobook:$baseFeedKey" else baseFeedKey
         // Enclosure URL is part of the key as a defensive fallback for publishers
         // that accidentally reuse GUIDs for different audio files.
         val episodes = feed.episodes
