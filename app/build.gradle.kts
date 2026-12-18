@@ -95,26 +95,6 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Move keystoreProperties declaration to correct scope
-            val keystorePropertiesFile = rootProject.file("key.properties")
-            val keystoreProperties = Properties()
-            if (keystorePropertiesFile.exists()) {
-                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-            }
-            val requiredSigningValues = listOf("storeFile", "storePassword", "keyPassword", "keyAlias")
-            val missingSigningValues = requiredSigningValues.filter {
-                keystoreProperties.getProperty(it).isNullOrBlank()
-            }
-            if (!keystorePropertiesFile.isFile || missingSigningValues.isNotEmpty()) {
-                throw GradleException(
-                    "Release signing is not configured. Missing key.properties values: " +
-                        missingSigningValues.joinToString().ifBlank { "key.properties file" }
-                )
-            }
-            val releaseStoreFile = file(keystoreProperties.getProperty("storeFile")!!)
-            if (!releaseStoreFile.isFile) {
-                throw GradleException("Release keystore not found: ${releaseStoreFile.absolutePath}")
-            }
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -174,6 +154,33 @@ android {
         // Continue build even if lint errors are found
         abortOnError = false
         checkReleaseBuilds = false
+    }
+}
+
+// Validate signing only when a release task is actually requested.
+// Debug builds and unit tests must remain independent of release credentials.
+gradle.taskGraph.whenReady {
+    val appReleaseTasks = allTasks.filter {
+        it.project == project && it.name.contains("Release", ignoreCase = true)
+    }
+    if (appReleaseTasks.isNotEmpty()) {
+        val propertiesFile = rootProject.file("key.properties")
+        val properties = Properties()
+        if (propertiesFile.isFile) {
+            properties.load(FileInputStream(propertiesFile))
+        }
+        val required = listOf("storeFile", "storePassword", "keyPassword", "keyAlias")
+        val missing = required.filter { properties.getProperty(it).isNullOrBlank() }
+        if (!propertiesFile.isFile || missing.isNotEmpty()) {
+            throw GradleException(
+                "Release signing is not configured. Missing key.properties values: " +
+                    missing.joinToString().ifBlank { "key.properties file" }
+            )
+        }
+        val keystore = project.file(properties.getProperty("storeFile")!!)
+        if (!keystore.isFile) {
+            throw GradleException("Release keystore not found: ${keystore.absolutePath}")
+        }
     }
 }
 
