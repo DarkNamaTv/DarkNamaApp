@@ -49,7 +49,7 @@ object PodcastRecommendationEngine {
                 weights[topic] = (weights[topic] ?: 0.0) + weight
             }
         }
-        return Profile(weights)
+        return Profile(weights.filterValues { it > 0.0 })
     }
 
     fun rankAudiobooks(results: List<AudiobookSearchResult>, profile: Profile): List<AudiobookSearchResult> =
