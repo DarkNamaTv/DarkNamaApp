@@ -172,12 +172,18 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun playLibraryTrack(track: AudioTrackEntity) {
+        playLibraryFolderTrack(track, _state.value.library.filter { it.sourceType == "MUSIC" })
+    }
+
+    /** Play only the selected directory; Repeat All therefore loops within this folder. */
+    fun playLibraryFolderTrack(track: AudioTrackEntity, folderTracks: List<AudioTrackEntity>) {
         viewModelScope.launch {
-            val music = _state.value.library.filter { it.sourceType == "MUSIC" }
-            val ordered = (listOf(track) + music.filter { it.mediaId != track.mediaId }).distinctBy { it.mediaId }
+            val ordered = (listOf(track) + folderTracks.filter { it.mediaId != track.mediaId }).distinctBy { it.mediaId }
+            if (ordered.isEmpty()) return@launch
             dao.putAudioTracks(ordered)
             dao.replaceAudioQueue(ordered.map { it.mediaId })
             playQueue(track.mediaId, true)
+            controller?.repeatMode = Player.REPEAT_MODE_ALL
         }
     }
 
