@@ -17,7 +17,7 @@ adb install -r "$APP_APK"
 adb install -r "$TEST_APK"
 
 set +e
-TEST_OUTPUT="$(adb shell am instrument -w -r com.dark.darknama.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
+TEST_OUTPUT="$(adb shell am instrument -w -r com.magickamy.liquid.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
 TEST_STATUS=$?
 set -e
 
@@ -30,10 +30,10 @@ if [[ $TEST_STATUS -ne 0 ]] || ! grep -Eq 'OK \([0-9]+ tests?\)' <<<"$TEST_OUTPU
 fi
 
 echo "INSTRUMENTATION_TESTS=PASS"
-adb shell am force-stop com.dark.darknama
-adb shell monkey -p com.dark.darknama 1
+adb shell am force-stop com.magickamy.liquid
+adb shell monkey -p com.magickamy.liquid 1
 for attempt in $(seq 1 15); do
-  if adb shell pidof com.dark.darknama >/dev/null 2>&1; then
+  if adb shell pidof com.magickamy.liquid >/dev/null 2>&1; then
     echo "APP_LAUNCH_SMOKE_TEST=PASS"
     exit 0
   fi
