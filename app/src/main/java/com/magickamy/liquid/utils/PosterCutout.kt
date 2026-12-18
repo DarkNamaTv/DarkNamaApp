@@ -14,9 +14,6 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.Segmentation
-import com.google.mlkit.vision.segmentation.Segmenter
-import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
@@ -36,26 +33,23 @@ import kotlin.math.min
 /**
  * On-device "AI" subject cut-out for posters.
  *
- * Two engines are tried in order:
- *  1. Google's subject segmentation (best quality; needs Google Play services), and
- *  2. ML Kit's bundled person segmentation, which ships inside the APK and also works on TVs
- *     without Google Play services (people on posters only).
+ * Google ML Kit's multi-subject segmentation identifies independent people, pets and objects.
+ * The strongest single candidate is selected automatically for the hero banner.
  *
- * The raw mask is rough, so the result is up-scaled 2x, pulled in slightly (to drop the light
- * halo of the old background), feathered and re-contrasted for a soft, clean edge. Cut-outs are
+ * The raw mask is refined conservatively to preserve thin details, feathered and cropped. Cut-outs are
  * cached on disk and in memory, so each poster is processed only once. Everything runs on one
  * background-priority thread so it never competes with the UI for the TV's weak CPU.
  */
 object PosterCutout {
     private const val RETRY_AFTER_MS = 60_000L
-    private const val CACHE_VERSION = "v3"
+    private const val CACHE_VERSION = "v4"
     private const val MAX_EDGE = 1500
+    private const val MIN_SUBJECT_AREA = 0.008f
 
     private val memory = LruCache<String, Bitmap>(6)
     private val failedAt = HashMap<String, Long>()
     private val mutex = Mutex()
     private var segmenter: SubjectSegmenter? = null
-    private var personSegmenter: Segmenter? = null
 
     private val worker = Executors.newSingleThreadExecutor { task ->
         Thread {
@@ -98,22 +92,14 @@ object PosterCutout {
                     var subjectError: Throwable? = null
                     try {
                         cut = finish(segment(source))
-                        if (cut != null) status = "Working (Google subject model)"
+                        if (cut != null) status = "Working (Google multi-subject model)"
                     } catch (e: Throwable) {
                         subjectError = e
                     }
                     if (cut == null) {
-                        try {
-                            cut = finish(segmentPerson(source))
-                            if (cut != null) status = "Working (built-in person model)"
-                        } catch (e: Throwable) {
-                            if (subjectError == null) subjectError = e
-                        }
-                    }
-                    if (cut == null) {
                         status = "No cutout: " + (subjectError?.let {
                             (it.message ?: it.javaClass.simpleName).take(90)
-                        } ?: "no clear subject in this poster")
+                        } ?: "no suitable subject in this poster")
                     }
                 } else {
                     status = "Poster image could not be loaded"
@@ -139,40 +125,40 @@ object PosterCutout {
         return (context.imageLoader.execute(request) as? SuccessResult)?.drawable?.toBitmap()
     }
 
+    /**
+     * Request independent subject masks and keep one best hero candidate.
+     * The old implementation requested only a combined foreground bitmap, which could merge
+     * unrelated poster elements and offered no way to choose the dominant subject.
+     */
     private suspend fun segment(source: Bitmap): Bitmap? {
-        val client = segmenter ?: SubjectSegmentation.getClient(
-            SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
-        ).also { segmenter = it }
+        val subjectOptions = SubjectSegmenterOptions.SubjectResultOptions.Builder()
+            .enableSubjectBitmap()
+            .build()
+        val options = SubjectSegmenterOptions.Builder()
+            .enableMultipleSubjects(subjectOptions)
+            .enableForegroundBitmap()
+            .build()
+        val client = segmenter ?: SubjectSegmentation.getClient(options).also { segmenter = it }
         val result = client.process(InputImage.fromBitmap(source, 0)).awaitResult()
-        return result.foregroundBitmap
-    }
 
-    /** Bundled model: no Google Play services needed. Keeps people, hides the background. */
-    private suspend fun segmentPerson(source: Bitmap): Bitmap? {
-        val client = personSegmenter ?: Segmentation.getClient(
-            SelfieSegmenterOptions.Builder()
-                .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
-                .build()
-        ).also { personSegmenter = it }
-        val mask = client.process(InputImage.fromBitmap(source, 0)).awaitResult()
-        val w = mask.width
-        val h = mask.height
-        val buffer = mask.buffer
-        buffer.rewind()
-        val pixels = IntArray(source.width * source.height)
-        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                val confidence = buffer.float
-                if (x >= source.width || y >= source.height) continue
-                val alpha = ((confidence - 0.35f) / 0.40f).coerceIn(0f, 1f)
-                val index = y * source.width + x
-                pixels[index] = (pixels[index] and 0x00FFFFFF) or ((alpha * 255f).toInt() shl 24)
-            }
+        val candidates = result.subjects.mapNotNull { subject ->
+            val bitmap = subject.bitmap ?: return@mapNotNull null
+            val area = subject.width.toFloat() * subject.height / (source.width.toFloat() * source.height)
+            if (area < MIN_SUBJECT_AREA) return@mapNotNull null
+
+            val centerX = (subject.startX + subject.width / 2f) / source.width
+            val centerY = (subject.startY + subject.height / 2f) / source.height
+            val centerDistance = kotlin.math.sqrt(
+                (centerX - 0.5f) * (centerX - 0.5f) +
+                    (centerY - 0.5f) * (centerY - 0.5f)
+            ) / 0.7072f
+            val areaScore = kotlin.math.sqrt(area.coerceIn(0f, 1f))
+            val centralityScore = 1f - centerDistance.coerceIn(0f, 1f)
+            val score = areaScore * 0.78f + centralityScore * 0.22f
+            score to bitmap
         }
-        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        out.setPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-        return out
+
+        return candidates.maxByOrNull { it.first }?.second ?: result.foregroundBitmap
     }
 
     /** Up-scale, soften the edge, then crop to the subject. */
@@ -196,11 +182,11 @@ object PosterCutout {
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
         var a = FloatArray(w * h) { (px[it] ushr 24) / 255f }
-        a = erode(a, w, h, 2)
-        a = boxBlur(a, w, h, 3)
-        a = boxBlur(a, w, h, 3)
+        // Avoid aggressive erosion: it destroys hair, thin limbs and fine object details.
+        a = erode(a, w, h, 1)
+        a = boxBlur(a, w, h, 2)
         for (i in px.indices) {
-            val t = ((a[i] - 0.12f) / 0.76f).coerceIn(0f, 1f)
+            val t = ((a[i] - 0.06f) / 0.88f).coerceIn(0f, 1f)
             val smooth = t * t * (3f - 2f * t)
             px[i] = (px[i] and 0x00FFFFFF) or ((smooth * 255f).toInt() shl 24)
         }
@@ -275,8 +261,8 @@ object PosterCutout {
         if (maxX < 0) return null
         val cropW = maxX - minX + 1
         val cropH = maxY - minY + 1
-        // A tiny subject (a logo, a stray object) makes a poor hero image.
-        if (cropW.toLong() * cropH < w.toLong() * h / 12) return null
+        // Keep smaller meaningful objects/logos; reject only isolated segmentation noise.
+        if (cropW.toLong() * cropH < w.toLong() * h * MIN_SUBJECT_AREA) return null
         return Bitmap.createBitmap(bitmap, minX, minY, cropW, cropH)
     }
 
