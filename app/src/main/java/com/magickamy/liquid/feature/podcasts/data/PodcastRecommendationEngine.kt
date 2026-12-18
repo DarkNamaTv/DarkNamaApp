@@ -23,7 +23,14 @@ object PodcastRecommendationEngine {
 
     fun topicsFor(text: String): Set<String> {
         val normalized = text.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-        return topics.filterValues { words -> words.any { normalized.contains(it) } }.keys
+        val tokens = normalized.split(Regex("\\s+")).toSet()
+        val padded = " $normalized "
+        return topics.filterValues { words ->
+            words.any { keyword ->
+                if (keyword.contains(" ")) padded.contains(" $keyword ")
+                else keyword in tokens
+            }
+        }.keys
     }
 
     fun buildProfile(events: List<PodcastRecommendationEventEntity>): Profile {
