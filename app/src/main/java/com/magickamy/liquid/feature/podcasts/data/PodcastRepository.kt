@@ -21,6 +21,7 @@ data class PodcastSearchResult(
     val feedUrl: String?,
     val artworkUrl: String?,
     val episodeCount: Int?,
+    val discoveryTopics: Set<String> = emptySet(),
 )
 
 class ITunesPodcastSearch(
@@ -76,14 +77,18 @@ class PodcastRepository(
     suspend fun search(term: String, limit: Int = 25): List<PodcastSearchResult> =
         searchProvider.search(term, limit)
 
-    suspend fun refreshFeed(feedUrl: String): String = withContext(Dispatchers.IO) {
+    suspend fun refreshFeed(feedUrl: String, contentType: String = "PODCAST"): String = withContext(Dispatchers.IO) {
+        require(contentType == "PODCAST" || contentType == "AUDIOBOOK") {
+            "Unsupported audio content type"
+        }
         val initialUrl = validateFeedUrl(feedUrl)
         val feedBytes = downloadFeed(initialUrl)
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         val feed = ByteArrayInputStream(feedBytes).use { RssParser.parse(parser, it) }
         if (feed.title.isBlank()) throw IOException("Podcast feed has no title")
 
-        val feedKey = FeedKey.of(initialUrl.toString(), feed.podcastGuid)
+        val baseFeedKey = FeedKey.of(initialUrl.toString(), feed.podcastGuid)
+        val feedKey = if (contentType == "AUDIOBOOK") "audiobook:$baseFeedKey" else baseFeedKey
         // Enclosure URL is part of the key as a defensive fallback for publishers
         // that accidentally reuse GUIDs for different audio files.
         val episodes = feed.episodes
@@ -118,6 +123,7 @@ class PodcastRepository(
                 preferredFeedUrl = feed.newFeedUrl,
                 episodeCount = episodes.size,
                 refreshedAtMs = System.currentTimeMillis(),
+                contentType = contentType,
             ),
             episodes,
         )

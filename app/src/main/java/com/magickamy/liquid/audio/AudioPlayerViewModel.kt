@@ -71,13 +71,16 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingStart: Pair<String?, Boolean>? = null
+    private var repeatFolderOnConnect = false
+    private var lastPersistedEpisodeKey: String? = null
+    private var lastPersistedAtMs: Long = 0L
     private val _state = MutableStateFlow(AudioPlayerUiState())
     val state: StateFlow<AudioPlayerUiState> = _state.asStateFlow()
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlaybackState()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = updatePlaybackState()
-        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlaybackState()
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlaybackState(forceProgressSave = !isPlaying)
         override fun onPlaybackStateChanged(playbackState: Int) = updatePlaybackState()
     }
 
@@ -114,6 +117,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val connected = future.get()
                 controller = connected
                 connected.addListener(playerListener)
+                if (repeatFolderOnConnect) connected.repeatMode = Player.REPEAT_MODE_ALL
                 _state.update { it.copy(connected = true, error = null) }
                 viewModelScope.launch {
                     val pending = pendingStart
@@ -148,6 +152,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         episode: PodcastEpisodeEntity,
         show: PodcastEntity,
         followingEpisodes: List<PodcastEpisodeEntity> = listOf(episode),
+        startPositionMs: Long = 0L,
     ) {
         viewModelScope.launch {
             val tracks = followingEpisodes.map { item ->
@@ -167,17 +172,24 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
             dao.putAudioTracks(tracks)
             dao.replaceAudioQueue(tracks.map { it.mediaId })
-            playQueue(tracks.firstOrNull { it.episodeKey == episode.episodeKey }?.mediaId, true)
+            playQueue(tracks.firstOrNull { it.episodeKey == episode.episodeKey }?.mediaId, true, startPositionMs)
         }
     }
 
     fun playLibraryTrack(track: AudioTrackEntity) {
+        playLibraryFolderTrack(track, _state.value.library.filter { it.sourceType == "MUSIC" })
+    }
+
+    /** Play only the selected directory; Repeat All therefore loops within this folder. */
+    fun playLibraryFolderTrack(track: AudioTrackEntity, folderTracks: List<AudioTrackEntity>) {
         viewModelScope.launch {
-            val music = _state.value.library.filter { it.sourceType == "MUSIC" }
-            val ordered = (listOf(track) + music.filter { it.mediaId != track.mediaId }).distinctBy { it.mediaId }
+            val ordered = (listOf(track) + folderTracks.filter { it.mediaId != track.mediaId }).distinctBy { it.mediaId }
+            if (ordered.isEmpty()) return@launch
             dao.putAudioTracks(ordered)
             dao.replaceAudioQueue(ordered.map { it.mediaId })
+            repeatFolderOnConnect = true
             playQueue(track.mediaId, true)
+            controller?.repeatMode = Player.REPEAT_MODE_ALL
         }
     }
 
@@ -336,7 +348,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }
 
-    private suspend fun playQueue(mediaId: String?, autoplay: Boolean) {
+    private suspend fun playQueue(mediaId: String?, autoplay: Boolean, startPositionMs: Long = 0L) {
         val player = controller ?: run {
             pendingStart = mediaId to autoplay
             return
@@ -345,7 +357,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
         if (tracks.isEmpty()) return
         val index = tracks.indexOfFirst { it.mediaId == mediaId }.coerceAtLeast(0)
-        player.setMediaItems(tracks.map(::mediaItem), index, 0L)
+        player.setMediaItems(tracks.map(::mediaItem), index, startPositionMs.coerceAtLeast(0L))
         player.prepare()
         if (autoplay) player.play()
         updatePlaybackState()
@@ -419,7 +431,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    private fun updatePlaybackState() {
+    private fun updatePlaybackState(forceProgressSave: Boolean = false) {
         val player = controller
         if (player == null) {
             _state.update { it.copy(connected = false) }
@@ -452,6 +464,26 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 .putString("current_media_id", item.mediaId)
                 .putLong("position_ms", position)
                 .apply()
+            val now = System.currentTimeMillis()
+            if (item.mediaId != lastPersistedEpisodeKey || forceProgressSave || now - lastPersistedAtMs >= 5_000L) {
+                lastPersistedEpisodeKey = item.mediaId
+                lastPersistedAtMs = now
+                viewModelScope.launch {
+                    val track = dao.audioTrack(item.mediaId)
+                    val episodeKey = track?.takeIf { it.sourceType == "PODCAST" }?.episodeKey
+                    if (episodeKey != null) {
+                        val completed = duration > 0L && position >= (duration - 30_000L).coerceAtLeast(0L)
+                        dao.putEpisodeState(
+                            com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity(
+                                episodeKey = episodeKey,
+                                positionMs = if (position == 0L) 1L else position,
+                                completed = completed,
+                                updatedAtMs = now,
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 

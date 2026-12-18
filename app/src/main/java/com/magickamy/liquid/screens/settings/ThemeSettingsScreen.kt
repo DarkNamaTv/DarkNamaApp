@@ -254,6 +254,14 @@ fun ThemeSettingsScreen(
                             focusKey = "theme-wallpaper-blur"
                         )
                     }
+                    item(key = "theme-wallpaper-dim") {
+                        SettingsSliderRow(
+                            label = stringResource(R.string.wallpaper_dim),
+                            value = themeSettings.wallpaperDim,
+                            onValueChange = { update(themeSettings.copy(wallpaperDim = it)) },
+                            focusKey = "theme-wallpaper-dim"
+                        )
+                    }
                 }
                 item(key = "theme-cutout-status") {
                     SettingsOptionRow(

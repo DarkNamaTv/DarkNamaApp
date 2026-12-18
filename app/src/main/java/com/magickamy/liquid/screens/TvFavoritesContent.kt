@@ -73,6 +73,8 @@ import com.magickamy.liquid.navigation.tvDialogInitialFocus
 import com.magickamy.liquid.navigation.tvFocusItem
 import com.magickamy.liquid.ui.theme.GlassAlertDialog as AlertDialog
 import com.magickamy.liquid.ui.theme.GlassCard as Card
+import com.magickamy.liquid.ui.theme.Liqueed
+import com.magickamy.liquid.ui.theme.liqueedSurface
 import com.magickamy.liquid.ui.theme.GlassDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.magickamy.liquid.utils.DeviceUtils
@@ -437,8 +439,10 @@ private fun TvFavoriteGroups(
 ) {
     val sidebar = LocalSidebarFocusRequester.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Card(modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+    Card(modifier = Modifier.fillMaxWidth()
+        .liqueedSurface(RoundedCornerShape(24.dp), Liqueed.Frosted),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -468,13 +472,13 @@ private fun TvFavoriteGroups(
                                 .tvFocusItem("favorite-group-${group.id}")
                                 .padding(vertical = 4.dp)
                                 .tvBringIntoViewOnFocus()
+                                .liqueedSurface(RoundedCornerShape(16.dp),
+                                    if (selectedGroup?.id == group.id) Liqueed.Frosted else Liqueed.Control)
                                 .settingsFocusBorder(focused, RoundedCornerShape(16.dp)),
                             shape = RoundedCornerShape(16.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation =
                                 if (selectedGroup?.id == group.id) 4.dp else 0.dp),
-                            colors = if (selectedGroup?.id == group.id)
-                                CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                            else CardDefaults.cardColors()
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
                         ) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {

@@ -2,6 +2,7 @@ package com.magickamy.liquid.feature.podcasts.data
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
@@ -30,6 +31,8 @@ data class PodcastEntity(
     val preferredFeedUrl: String?,
     val episodeCount: Int,
     val refreshedAtMs: Long,
+    /** PODCAST and AUDIOBOOK records share the playback engine but remain query-isolated. */
+    @ColumnInfo(defaultValue = "'PODCAST'") val contentType: String = "PODCAST",
 )
 
 @Entity(tableName = "podcast_episodes", indices = [Index("feedKey")])
@@ -60,6 +63,15 @@ data class PodcastEpisodeStateEntity(
     val positionMs: Long = 0,
     val completed: Boolean = false,
     val updatedAtMs: Long,
+)
+
+@Entity(tableName = "podcast_recommendation_events", indices = [Index("createdAtMs"), Index("feedKey")])
+data class PodcastRecommendationEventEntity(
+    @PrimaryKey(autoGenerate = true) val eventId: Long = 0,
+    val feedKey: String,
+    val action: String,
+    val topics: String,
+    val createdAtMs: Long,
 )
 
 @Entity(tableName = "podcast_queue", indices = [Index(value = ["position"], unique = true)])
@@ -124,6 +136,12 @@ data class AudioPlaylistTrackEntity(
     val mediaId: String,
     val position: Int,
     val addedAtMs: Long,
+)
+
+data class PodcastHistoryItem(
+    val episode: PodcastEpisodeEntity,
+    val show: PodcastEntity,
+    val state: PodcastEpisodeStateEntity,
 )
 
 @Dao
@@ -217,11 +235,20 @@ interface PodcastDao {
     @Query("SELECT * FROM podcast_episodes WHERE episodeKey = :episodeKey LIMIT 1")
     suspend fun episode(episodeKey: String): PodcastEpisodeEntity?
 
-    @Query("SELECT * FROM podcast_shows WHERE feedKey IN (SELECT feedKey FROM podcast_subscriptions) ORDER BY title COLLATE NOCASE")
+    @Query("SELECT * FROM podcast_shows WHERE contentType = 'PODCAST' AND feedKey IN (SELECT feedKey FROM podcast_subscriptions) ORDER BY title COLLATE NOCASE")
     fun observeSubscriptions(): Flow<List<PodcastEntity>>
 
-    @Query("SELECT * FROM podcast_shows ORDER BY refreshedAtMs DESC")
+    @Query("SELECT * FROM podcast_shows WHERE contentType = 'PODCAST' ORDER BY refreshedAtMs DESC")
     fun observeLibrary(): Flow<List<PodcastEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putRecommendationEvent(event: PodcastRecommendationEventEntity)
+
+    @Query("SELECT * FROM podcast_recommendation_events ORDER BY createdAtMs DESC LIMIT 500")
+    suspend fun recommendationEvents(): List<PodcastRecommendationEventEntity>
+
+    @Query("DELETE FROM podcast_recommendation_events WHERE createdAtMs < :cutoffMs")
+    suspend fun pruneRecommendationEvents(cutoffMs: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSubscription(subscription: PodcastSubscriptionEntity)
@@ -249,6 +276,12 @@ interface PodcastDao {
 
     @Query("SELECT * FROM podcast_episode_state WHERE episodeKey = :episodeKey LIMIT 1")
     suspend fun episodeState(episodeKey: String): PodcastEpisodeStateEntity?
+
+    @Query("SELECT * FROM podcast_episode_state")
+    fun observeEpisodeStates(): Flow<List<PodcastEpisodeStateEntity>>
+
+    @Query("SELECT * FROM podcast_episode_state WHERE positionMs > 0 ORDER BY updatedAtMs DESC LIMIT 10")
+    suspend fun recentEpisodeStates(): List<PodcastEpisodeStateEntity>
 
     @Query("SELECT * FROM podcast_queue ORDER BY position")
     fun observeQueue(): Flow<List<PodcastQueueEntity>>
@@ -316,8 +349,9 @@ interface PodcastDao {
         AudioQueueEntity::class,
         AudioPlaylistEntity::class,
         AudioPlaylistTrackEntity::class,
+        PodcastRecommendationEventEntity::class,
     ],
-    version = 3,
+    version = 5,
     exportSchema = false,
 )
 abstract class PodcastDatabase : RoomDatabase() {
@@ -371,6 +405,26 @@ abstract class PodcastDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE podcast_shows ADD COLUMN contentType TEXT NOT NULL DEFAULT 'PODCAST'")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS podcast_recommendation_events (
+                    eventId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    feedKey TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    topics TEXT NOT NULL,
+                    createdAtMs INTEGER NOT NULL
+                )""".trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_podcast_recommendation_events_createdAtMs ON podcast_recommendation_events(createdAtMs)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_podcast_recommendation_events_feedKey ON podcast_recommendation_events(feedKey)")
+            }
+        }
+
         @Volatile private var instance: PodcastDatabase? = null
 
         fun get(context: Context): PodcastDatabase = instance ?: synchronized(this) {
@@ -378,7 +432,7 @@ abstract class PodcastDatabase : RoomDatabase() {
                 context.applicationContext,
                 PodcastDatabase::class.java,
                 "podcasts.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }

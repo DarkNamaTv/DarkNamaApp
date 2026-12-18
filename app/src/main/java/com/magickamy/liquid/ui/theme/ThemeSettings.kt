@@ -18,7 +18,9 @@ data class ThemeSettings(
     /** 0f (sharp) .. 1f (very soft) blur applied to the wallpaper behind the glass. */
     val wallpaperBlur: Float = 0.35f,
     /** 0f (almost solid) .. 1f (very clear) glass panels. */
-    val glassTransparency: Float = 0.5f
+    val glassTransparency: Float = 0.5f,
+    /** 0f keeps the wallpaper unchanged; 1f makes it fully black. */
+    val wallpaperDim: Float = 0f
 )
 
 enum class ThemeMode {

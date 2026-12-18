@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import com.magickamy.liquid.ui.theme.GlassAlertDialog as AlertDialog
 import com.magickamy.liquid.ui.theme.GlassCard as Card
+import com.magickamy.liquid.ui.theme.Liqueed
+import com.magickamy.liquid.ui.theme.liqueedSurface
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import com.magickamy.liquid.ui.theme.GlassDropdownMenu as DropdownMenu
@@ -661,8 +663,10 @@ fun FavoritesScreen(navController: NavController) {
             exit = fadeOut(animationSpec = tween(400)) + slideOutVertically(animationSpec = tween(400))
         ) {
             Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .liqueedSurface(RoundedCornerShape(24.dp), Liqueed.Frosted),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -706,14 +710,12 @@ fun FavoritesScreen(navController: NavController) {
                                     interactionSource = chipInteraction,
                                     modifier = Modifier.tvFocusItem("favorite-group-${group.id}")
                                         .padding(vertical = 4.dp)
+                                        .liqueedSurface(RoundedCornerShape(16.dp),
+                                            if (selectedGroup?.id == group.id) Liqueed.Frosted else Liqueed.Control)
                                         .settingsFocusBorder(chipFocused, RoundedCornerShape(16.dp)),
                                     shape = RoundedCornerShape(16.dp),
                                     elevation = CardDefaults.cardElevation(defaultElevation = if (selectedGroup?.id == group.id) 4.dp else 0.dp),
-                                    colors = if (selectedGroup?.id == group.id) {
-                                        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                                    } else {
-                                        CardDefaults.cardColors()
-                                    }
+                                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

@@ -59,7 +59,6 @@ import com.magickamy.liquid.data.model.FontSettings
 import com.magickamy.liquid.utils.DeviceUtils
 import com.magickamy.liquid.utils.GaussianBlur
 import com.magickamy.liquid.utils.LanguageUtils
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -363,26 +362,11 @@ private val liquidShapes = Shapes(
  */
 @Composable
 private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val accent = MaterialTheme.colorScheme.primary
     val hasWallpaper = settings.wallpaperVersion != 0L
 
-    // The focused poster (or the hero banner's slide) tints the glow; colors ease between posters.
+    // Keep the adaptive backdrop local available to poster/hero components, but do not
+    // derive or paint ambient colors from poster artwork over the wallpaper.
     val adaptive = remember { AdaptiveBackdropState() }
-    val activeUrl = adaptive.activeUrl
-    var colors by remember { mutableStateOf<AdaptiveColors?>(null) }
-    LaunchedEffect(activeUrl) {
-        if (activeUrl != null) {
-            delay(260) // skip posters the D-pad only passes over
-            PosterPalette.colorsFor(context, activeUrl)?.let { colors = it }
-        }
-    }
-    val glowA = animateColorAsState(colors?.primary ?: accent,
-        animationSpec = tween(500), label = "liquid-glow-a")
-    val glowB = animateColorAsState(colors?.secondary ?: Color(0xFFFFB46B),
-        animationSpec = tween(500), label = "liquid-glow-b")
-    // A custom wallpaper stays the star: the poster glow is a lighter wash over it.
-    val strength = if (hasWallpaper) 0.55f else 1f
 
     CompositionLocalProvider(LocalAdaptiveBackdrop provides adaptive) {
         // The background layers are the Liqueed backdrop: when the provider is connected in Settings,
@@ -395,18 +379,8 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
                     drawRect(Brush.verticalGradient(listOf(Color(0xFF191C21), Color(0xFF090B0E))))
                 })
                 if (hasWallpaper) {
-                    WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur)
+                    WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur, settings.wallpaperDim)
                 }
-                Box(Modifier.fillMaxSize().drawBehind {
-                    drawRect(Brush.radialGradient(
-                        listOf(glowA.value.copy(alpha = 0.40f * strength), Color.Transparent),
-                        center = Offset(size.width * 0.14f, size.height * 0.10f),
-                        radius = size.maxDimension * 0.72f))
-                    drawRect(Brush.radialGradient(
-                        listOf(glowB.value.copy(alpha = 0.30f * strength), Color.Transparent),
-                        center = Offset(size.width * 0.92f, size.height * 0.86f),
-                        radius = size.maxDimension * 0.62f))
-                })
             },
             content = { content() }
         )
@@ -416,7 +390,7 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
 /** The chosen wallpaper with a Gaussian blur of strength [blur] (0..1). The blur is computed
  * once per setting off the UI thread, so scrolling costs nothing extra, even on a weak TV chip. */
 @Composable
-private fun WallpaperLayer(version: Long, blur: Float) {
+private fun WallpaperLayer(version: Long, blur: Float, dim: Float) {
     val context = LocalContext.current
     val screen = LocalConfiguration.current
     val source by produceState<Bitmap?>(null, version) {
@@ -441,10 +415,14 @@ private fun WallpaperLayer(version: Long, blur: Float) {
                 // Slight zoom keeps the edges outside the screen.
                 .graphicsLayer { scaleX = WALLPAPER_ZOOM; scaleY = WALLPAPER_ZOOM }
         )
-        // Even dimming so white text stays readable on bright photos.
+        // Keep the existing readability gradient and blend the adjustable black overlay.
+        // At 1f the wallpaper is fully black.
+        val dimAmount = dim.coerceIn(0f, 1f)
+        fun dimmed(base: Float) = 1f - (1f - base) * (1f - dimAmount)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-            Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.18f),
-            Color.Black.copy(alpha = 0.50f)))))
+            Color.Black.copy(alpha = dimmed(0.40f)),
+            Color.Black.copy(alpha = dimmed(0.18f)),
+            Color.Black.copy(alpha = dimmed(0.50f))))))
     }
 }
 
