@@ -142,14 +142,17 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _state.update { it.copy(busyFeedUrl = show.feedUrl, error = null, message = null) }
             try {
+                val wasSubscribed = dao.isSubscribed(show.feedKey)
                 val resolvedKey = repository.refreshFeed(show.feedUrl)
-                dao.moveSubscription(
-                    show.feedKey,
-                    com.magickamy.liquid.feature.podcasts.data.PodcastSubscriptionEntity(
-                        resolvedKey,
-                        System.currentTimeMillis(),
-                    ),
-                )
+                if (wasSubscribed) {
+                    dao.moveSubscription(
+                        show.feedKey,
+                        com.magickamy.liquid.feature.podcasts.data.PodcastSubscriptionEntity(
+                            resolvedKey,
+                            System.currentTimeMillis(),
+                        ),
+                    )
+                }
                 _state.update { it.copy(busyFeedUrl = null, message = "Podcast feed refreshed.") }
             } catch (error: CancellationException) {
                 throw error
