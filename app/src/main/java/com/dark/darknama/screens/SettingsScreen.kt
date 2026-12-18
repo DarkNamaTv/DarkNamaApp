@@ -3,6 +3,9 @@
 package com.dark.darknama.screens
 
 import android.util.Log
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.TextFields
@@ -41,6 +45,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.ComponentActivity
@@ -73,6 +80,7 @@ import com.dark.darknama.navigation.AppScreens
 import com.dark.darknama.navigation.tvFocusItem
 import com.dark.darknama.navigation.tvDialogInitialFocus
 import com.dark.darknama.ui.settings.ServerSettingsViewModel
+import com.dark.darknama.audio.AudioPlayerViewModel
 import com.dark.darknama.ui.settings.UpdateViewModel
 import com.dark.darknama.ui.theme.ThemeManager
 import com.dark.darknama.ui.theme.ThemeMode
@@ -96,6 +104,12 @@ fun SettingsScreen(
     navController: NavController? = null
 ) {
     val context = LocalContext.current
+    val audioPlayer: AudioPlayerViewModel = viewModel()
+    val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) audioPlayer.scanDeviceMusic()
+    }
     val themeManager = remember { ThemeManager(context) }
     val serverViewModel: ServerSettingsViewModel = viewModel()
     val serverSettings by serverViewModel.settings.collectAsState()
@@ -261,6 +275,22 @@ fun SettingsScreen(
                     })),
                 onClick = { navController?.navigate(AppScreens.ThemeSettings.route) },
                 modifier = Modifier.tvFocusItem("settings-theme", initial = true)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // ---------- Local music folder access ---------- 
+        item(key = "settings-audio-access") {
+            val granted = ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+            SettingsNavigationCard(
+                icon = Icons.Default.MusicNote,
+                title = "Music folder access",
+                summary = if (granted) "Access granted" else "Allow access to browse music folders",
+                onClick = {
+                    if (granted) audioPlayer.scanDeviceMusic()
+                    else audioPermissionLauncher.launch(audioPermission)
+                },
+                modifier = Modifier.tvFocusItem("settings-audio-access")
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
