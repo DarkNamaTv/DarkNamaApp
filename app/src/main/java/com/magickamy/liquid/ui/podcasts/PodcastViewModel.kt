@@ -86,6 +86,27 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+
+    fun dismissRecommendation(result: PodcastSearchResult) {
+        viewModelScope.launch {
+            val topics = com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEngine.topicsFor(
+                "${result.title} ${result.author.orEmpty()}",
+            ) + result.discoveryTopics
+            if (topics.isNotEmpty()) {
+                dao.putRecommendationEvent(
+                    com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
+                        feedKey = result.feedUrl?.let(com.magickamy.liquid.feature.podcasts.data.FeedKey::of)
+                            ?: "itunes:${result.collectionId}",
+                        action = "DISMISS",
+                        topics = topics.joinToString("|"),
+                        createdAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            _state.update { it.copy(results = it.results.filterNot { item -> item.collectionId == result.collectionId }) }
+        }
+    }
+
     fun recordTopicInterest(topic: String) {
         viewModelScope.launch {
             dao.putRecommendationEvent(
