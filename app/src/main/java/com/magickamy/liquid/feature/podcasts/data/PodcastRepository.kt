@@ -21,6 +21,7 @@ data class PodcastSearchResult(
     val feedUrl: String?,
     val artworkUrl: String?,
     val episodeCount: Int?,
+    val discoveryTopics: Set<String> = emptySet(),
 )
 
 class ITunesPodcastSearch(
