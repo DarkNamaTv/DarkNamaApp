@@ -30,6 +30,8 @@ data class PodcastEntity(
     val preferredFeedUrl: String?,
     val episodeCount: Int,
     val refreshedAtMs: Long,
+    /** PODCAST and AUDIOBOOK records share the playback engine but remain query-isolated. */
+    val contentType: String = "PODCAST",
 )
 
 @Entity(tableName = "podcast_episodes", indices = [Index("feedKey")])
@@ -232,10 +234,10 @@ interface PodcastDao {
     @Query("SELECT * FROM podcast_episodes WHERE episodeKey = :episodeKey LIMIT 1")
     suspend fun episode(episodeKey: String): PodcastEpisodeEntity?
 
-    @Query("SELECT * FROM podcast_shows WHERE feedKey IN (SELECT feedKey FROM podcast_subscriptions) ORDER BY title COLLATE NOCASE")
+    @Query("SELECT * FROM podcast_shows WHERE contentType = 'PODCAST' AND feedKey IN (SELECT feedKey FROM podcast_subscriptions) ORDER BY title COLLATE NOCASE")
     fun observeSubscriptions(): Flow<List<PodcastEntity>>
 
-    @Query("SELECT * FROM podcast_shows ORDER BY refreshedAtMs DESC")
+    @Query("SELECT * FROM podcast_shows WHERE contentType = 'PODCAST' ORDER BY refreshedAtMs DESC")
     fun observeLibrary(): Flow<List<PodcastEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -348,7 +350,7 @@ interface PodcastDao {
         AudioPlaylistTrackEntity::class,
         PodcastRecommendationEventEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class PodcastDatabase : RoomDatabase() {
@@ -402,6 +404,12 @@ abstract class PodcastDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE podcast_shows ADD COLUMN contentType TEXT NOT NULL DEFAULT 'PODCAST'")
+            }
+        }
+
         private val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""CREATE TABLE IF NOT EXISTS podcast_recommendation_events (
@@ -423,7 +431,7 @@ abstract class PodcastDatabase : RoomDatabase() {
                 context.applicationContext,
                 PodcastDatabase::class.java,
                 "podcasts.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }
