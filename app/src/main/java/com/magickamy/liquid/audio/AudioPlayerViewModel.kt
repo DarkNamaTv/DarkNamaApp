@@ -71,6 +71,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingStart: Pair<String?, Boolean>? = null
+    private var repeatFolderOnConnect = false
     private val _state = MutableStateFlow(AudioPlayerUiState())
     val state: StateFlow<AudioPlayerUiState> = _state.asStateFlow()
 
@@ -114,6 +115,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val connected = future.get()
                 controller = connected
                 connected.addListener(playerListener)
+                if (repeatFolderOnConnect) connected.repeatMode = Player.REPEAT_MODE_ALL
                 _state.update { it.copy(connected = true, error = null) }
                 viewModelScope.launch {
                     val pending = pendingStart
@@ -182,6 +184,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             if (ordered.isEmpty()) return@launch
             dao.putAudioTracks(ordered)
             dao.replaceAudioQueue(ordered.map { it.mediaId })
+            repeatFolderOnConnect = true
             playQueue(track.mediaId, true)
             controller?.repeatMode = Player.REPEAT_MODE_ALL
         }
