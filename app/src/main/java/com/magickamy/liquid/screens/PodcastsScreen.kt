@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.magickamy.liquid.feature.podcasts.data.AudioTrackEntity
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,6 +136,7 @@ fun PodcastsScreen(
             PodcastEpisodesPanel(
                 show = selectedShow,
                 episodes = state.episodes,
+                episodeStates = state.episodeStates,
                 isSubscribed = state.subscriptions.any { it.feedKey == selectedShow.feedKey },
                 loading = state.busyFeedUrl == selectedShow.feedUrl,
                 onBack = viewModel::closeShow,
@@ -262,6 +264,23 @@ fun PodcastsScreen(
                         }
                     }
                 }
+                if (state.history.isNotEmpty()) {
+                    item { SectionHeading("History", state.history.size) }
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(state.history, key = { "history-${it.episode.episodeKey}" }) { item ->
+                                PodcastHistoryCard(item) {
+                                    audioPlayer.playPodcastEpisode(
+                                        item.episode,
+                                        item.show,
+                                        listOf(item.episode),
+                                        item.state.positionMs,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 item { SectionHeading(stringResource(R.string.podcasts_recommended), state.results.size) }
                 if (state.results.isEmpty()) {
                     item {
@@ -308,6 +327,29 @@ fun PodcastsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PodcastHistoryCard(item: com.magickamy.liquid.feature.podcasts.data.PodcastHistoryItem, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.width(156.dp).aspectRatio(1f)
+            .liqueedSurface(RoundedCornerShape(20.dp), Liqueed.Control)
+            .clickable(onClick = onClick).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        AsyncImage(model = item.episode.imageUrl ?: item.show.imageUrl, contentDescription = null,
+            modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(13.dp)), contentScale = ContentScale.Crop)
+        Text(item.episode.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.show.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val total = item.episode.durationSec?.times(1000L) ?: 0L
+        if (total > 0L) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { (item.state.positionMs.toFloat() / total).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -402,6 +444,7 @@ private fun MusicFolderTrackRow(track: AudioTrackEntity, onClick: () -> Unit) {
 private fun ColumnScope.PodcastEpisodesPanel(
     show: PodcastEntity,
     episodes: List<PodcastEpisodeEntity>,
+    episodeStates: Map<String, com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity>,
     isSubscribed: Boolean,
     loading: Boolean,
     onBack: () -> Unit,
@@ -507,7 +550,12 @@ private fun ColumnScope.PodcastEpisodesPanel(
                         )
                     }
                     LiqueedButton(onClick = { onPlay(episode, orderedEpisodes) }) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.audio_play))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            if (episodeStates[episode.episodeKey]?.let { it.positionMs > 0L || it.completed } != true) {
+                                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFF9800)))
+                            }
+                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.audio_play))
+                        }
                     }
                 }
             }
