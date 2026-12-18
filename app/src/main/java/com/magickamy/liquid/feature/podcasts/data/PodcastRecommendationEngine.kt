@@ -49,7 +49,7 @@ object PodcastRecommendationEngine {
                 weights[topic] = (weights[topic] ?: 0.0) + weight
             }
         }
-        return Profile(weights.filterValues { it > 0.0 })
+        return Profile(weights)
     }
 
     fun rank(results: List<PodcastSearchResult>, profile: Profile): List<PodcastSearchResult> {
