@@ -23,7 +23,6 @@ data class PodcastUiState(
     val results: List<PodcastSearchResult> = emptyList(),
     val subscriptions: List<PodcastEntity> = emptyList(),
     val selectedShow: PodcastEntity? = null,
-    val selectedSearchResult: PodcastSearchResult? = null,
     val episodes: List<PodcastEpisodeEntity> = emptyList(),
     val isSearching: Boolean = false,
     val busyFeedUrl: String? = null,
@@ -56,7 +55,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 val show = dao.podcast(key) ?: error("Podcast feed could not be loaded")
                 _state.update { it.copy(busyFeedUrl = null) }
                 openShow(show)
-                _state.update { it.copy(selectedSearchResult = result) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -81,7 +79,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     fun openShow(show: PodcastEntity) {
         episodesJob?.cancel()
-        _state.update { it.copy(selectedShow = show, selectedSearchResult = null, episodes = emptyList(), error = null, message = null) }
+        _state.update { it.copy(selectedShow = show, episodes = emptyList(), error = null, message = null) }
         episodesJob = viewModelScope.launch {
             dao.observeEpisodes(show.feedKey).collect { episodes ->
                 _state.update { it.copy(episodes = episodes) }
@@ -92,7 +90,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     fun closeShow() {
         episodesJob?.cancel()
         episodesJob = null
-        _state.update { it.copy(selectedShow = null, selectedSearchResult = null, episodes = emptyList()) }
+        _state.update { it.copy(selectedShow = null, episodes = emptyList()) }
     }
 
     fun setQuery(value: String) {
