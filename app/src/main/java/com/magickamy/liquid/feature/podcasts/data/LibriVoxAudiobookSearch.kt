@@ -33,7 +33,9 @@ class LibriVoxAudiobookSearch(
             } else {
                 queries.map { topic -> fetch(genre = topic, limit = 20).map { it.copy(discoveryTopics = setOf(topic)) } }
             }
-            batches.flatten().distinctBy { it.id }.take(limit)
+            val matched = batches.flatten().distinctBy { it.id }
+            (if (matched.isEmpty() && queries.isNotEmpty()) fetch(limit = limit, sortOrder = "desc") else matched)
+                .take(limit)
         }
 
     private fun fetch(
@@ -87,7 +89,7 @@ class LibriVoxAudiobookSearch(
     private fun names(value: Any?): String = when (value) {
         is JSONArray -> (0 until value.length()).mapNotNull { index ->
             val item = value.optJSONObject(index)
-            item?.optString("first_name")?.plus(" ")?.plus(item.optString("last_name"))
+            item?.let { it.optString("name").takeIf(String::isNotBlank) ?: it.optString("first_name").plus(" ").plus(it.optString("last_name")) }
                 ?: value.optString(index).takeIf(String::isNotBlank)
         }.joinToString(", ")
         is JSONObject -> value.optString("name")
