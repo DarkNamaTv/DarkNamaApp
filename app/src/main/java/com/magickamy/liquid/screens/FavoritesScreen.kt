@@ -715,11 +715,7 @@ fun FavoritesScreen(navController: NavController) {
                                         .settingsFocusBorder(chipFocused, RoundedCornerShape(16.dp)),
                                     shape = RoundedCornerShape(16.dp),
                                     elevation = CardDefaults.cardElevation(defaultElevation = if (selectedGroup?.id == group.id) 4.dp else 0.dp),
-                                    colors = if (selectedGroup?.id == group.id) {
-                                        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                                    } else {
-                                        CardDefaults.cardColors()
-                                    }
+                                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
