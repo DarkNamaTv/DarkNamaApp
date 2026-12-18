@@ -180,7 +180,17 @@ object PosterCutout {
             parts += Part(text.bitmap, text.left, text.top, text.width, text.height, score)
         }
 
-        if (parts.isEmpty()) return result.foregroundBitmap
+        // If ML Kit exposes only its combined mask, crop its alpha bounds and use that
+        // as the anchor so OCR can still be composed with the person/object.
+        if (subjectParts.isEmpty()) {
+            result.foregroundBitmap?.let { foreground ->
+                alphaBounds(foreground)?.let { bounds ->
+                    val cropped = Bitmap.createBitmap(foreground, bounds.left, bounds.top, bounds.width(), bounds.height())
+                    subjectParts += Part(cropped, bounds.left, bounds.top, bounds.width(), bounds.height(), 1f)
+                }
+            }
+        }
+        if (parts.isEmpty() && subjectParts.isEmpty()) return result.foregroundBitmap
         // Anchor on a detected person/object whenever possible; text-only posters use OCR as anchor.
         val primary = (subjectParts.ifEmpty { parts }).maxByOrNull { it.score } ?: return result.foregroundBitmap
         val joinDistance = max(48f, max(source.width, source.height) * 0.18f)
@@ -197,6 +207,29 @@ object PosterCutout {
             canvas.drawBitmap(part.bitmap, part.left.toFloat(), part.top.toFloat(), paint)
         }
         return composite
+    }
+
+    private fun alphaBounds(bitmap: Bitmap): android.graphics.Rect? {
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        var left = width
+        var top = height
+        var right = -1
+        var bottom = -1
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if ((pixels[y * width + x] ushr 24) > 24) {
+                    left = min(left, x)
+                    top = min(top, y)
+                    right = max(right, x)
+                    bottom = max(bottom, y)
+                }
+            }
+        }
+        return if (right < left || bottom < top) null
+        else android.graphics.Rect(left, top, right + 1, bottom + 1)
     }
 
     /** Up-scale, soften the edge, then crop to the subject. */
