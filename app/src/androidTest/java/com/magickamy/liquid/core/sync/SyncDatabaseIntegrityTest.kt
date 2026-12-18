@@ -120,14 +120,16 @@ class SyncDatabaseIntegrityTest {
             val dao = database.dao()
 
             SyncReconciler.reconcile(context, accountId, dao)
-            assertEquals(1, dao.pendingCount(accountId))
-            val first = dao.pendingOps(accountId, 10).single()
+            val favoriteOps = dao.pendingOps(accountId, 10).filter { it.module == "video" && it.kind == "favorite" }
+            assertEquals(1, favoriteOps.size)
+            val first = favoriteOps.single()
             assertEquals("movie:42", first.entityId)
             assertEquals(1L, first.opSeq)
 
             SyncReconciler.reconcile(context, accountId, dao)
-            assertEquals(1, dao.pendingCount(accountId))
-            assertEquals(first.opSeq, dao.pendingOps(accountId, 10).single().opSeq)
+            val repeatedFavoriteOps = dao.pendingOps(accountId, 10).filter { it.module == "video" && it.kind == "favorite" }
+            assertEquals(1, repeatedFavoriteOps.size)
+            assertEquals(first.opSeq, repeatedFavoriteOps.single().opSeq)
             assertEquals(0, dao.pendingCount("another-account"))
         } finally {
             database.close()
@@ -148,14 +150,16 @@ class SyncDatabaseIntegrityTest {
         try {
             val dao = database.dao()
             SyncReconciler.reconcile(context, accountId, dao)
-            val originalSequence = dao.pendingOps(accountId, 10).single().opSeq
+            val originalSequence = dao.pendingOps(accountId, 10)
+                .single { it.module == "video" && it.kind == "favorite" }.opSeq
 
             favorites.writeText("[]")
             SyncReconciler.reconcile(context, accountId, dao)
-            val tombstone = dao.pendingOps(accountId, 10).single()
+            val tombstone = dao.pendingOps(accountId, 10)
+                .single { it.module == "video" && it.kind == "favorite" }
             assertEquals(originalSequence, tombstone.opSeq)
             assertTrue(tombstone.deleted)
-            assertEquals(1, dao.pendingCount(accountId))
+            assertEquals(1, dao.pendingOps(accountId, 10).count { it.module == "video" && it.kind == "favorite" })
         } finally {
             database.close()
             favorites.delete()

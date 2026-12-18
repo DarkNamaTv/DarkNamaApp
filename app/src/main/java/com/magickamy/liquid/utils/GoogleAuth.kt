@@ -1,6 +1,9 @@
 package com.magickamy.liquid.utils
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.magickamy.liquid.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -23,39 +26,46 @@ data class GoogleDeviceCode(
     val intervalSeconds: Int
 )
 
-/**
- * Google OAuth device flow for TVs: the TV shows a short code, you approve it on your phone,
- * and the TV receives your name and photo. The ID token is exchanged for a DarkNama session;
- * the Google refresh token is retained only for separately requested Google features.
- */
+/** Google device authorization for Android TV and limited-input devices. */
 object GoogleAuth {
+    var youtubeGrantVersion by mutableIntStateOf(0)
+        private set
+
     private const val DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
     private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
     private const val USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
-
-    // Google's TV (device) flow rejects the hidden "drive.appdata" folder scope with
-    // "invalid_scope". "drive.file" works and only reaches files this app created itself.
-    private const val SCOPES = "openid email profile " +
-        "https://www.googleapis.com/auth/youtube.readonly"
+    private const val BASIC_SCOPES = "openid email profile"
+    private const val YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
     private const val PREFS = "launcher_google"
+    private const val BASE_REFRESH_KEY = "google_refresh"
+    private const val YOUTUBE_REFRESH_KEY = "google_youtube_refresh"
+    private const val BASE_SCOPES_KEY = "base_scopes"
+    private const val YOUTUBE_SCOPES_KEY = "youtube_scopes"
+    private const val LEGACY_SCOPES_KEY = "scopes"
 
-    @Volatile private var cachedToken: String? = null
-    @Volatile private var cachedTokenExpiry = 0L
+    @Volatile private var cachedBaseToken: String? = null
+    @Volatile private var cachedBaseTokenExpiry = 0L
+    @Volatile private var cachedYouTubeToken: String? = null
+    @Volatile private var cachedYouTubeTokenExpiry = 0L
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    /** False when the build has no OAuth client (see the setup steps). */
     val isConfigured: Boolean
         get() = BuildConfig.GOOGLE_CLIENT_ID.isNotBlank() && BuildConfig.GOOGLE_CLIENT_SECRET.isNotBlank()
 
-    /** Step 1: ask Google for the code to show on screen. Throws with a readable message. */
-    suspend fun requestCode(): GoogleDeviceCode = withContext(Dispatchers.IO) {
+    /** Basic account sign-in never asks for YouTube or other API permissions. */
+    suspend fun requestCode(): GoogleDeviceCode = requestCode(BASIC_SCOPES)
+
+    /** Called only when the user explicitly enables YouTube features. */
+    suspend fun requestYouTubeCode(): GoogleDeviceCode = requestCode(YOUTUBE_SCOPE)
+
+    private suspend fun requestCode(scopes: String): GoogleDeviceCode = withContext(Dispatchers.IO) {
         val body = FormBody.Builder()
             .add("client_id", BuildConfig.GOOGLE_CLIENT_ID)
-            .add("scope", SCOPES)
+            .add("scope", scopes)
             .build()
         val json = post(DEVICE_CODE_URL, body)
         if (json.has("error")) error(json.optString("error_description", json.getString("error")))
@@ -68,8 +78,15 @@ object GoogleAuth {
         )
     }
 
-    /** Step 2: wait until the code is approved on another device. Returns null if it expired or was denied. */
-    suspend fun awaitAuthorization(context: Context, code: GoogleDeviceCode): GoogleAuthorization? {
+    private data class TokenResult(
+        val accessToken: String,
+        val refreshToken: String,
+        val scopes: String,
+        val idToken: String?,
+        val expiresInSeconds: Long
+    )
+
+    private suspend fun awaitToken(code: GoogleDeviceCode): TokenResult? {
         var interval = code.intervalSeconds
         val deadline = System.currentTimeMillis() + code.expiresInSeconds * 1000L
         while (System.currentTimeMillis() < deadline) {
@@ -91,41 +108,94 @@ object GoogleAuth {
                 "" -> {
                     val token = result.optString("access_token")
                     if (token.isBlank()) return null
-                    result.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
-                        TokenStore.save(context, "google_refresh", it)
-                    }
-                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putString("scopes", result.optString("scope")).apply()
-                    cachedToken = token
-                    cachedTokenExpiry = System.currentTimeMillis() + result.optLong("expires_in", 3600) * 1000L - 60_000L
-                    val profile = withContext(Dispatchers.IO) { fetchProfile(token) } ?: return null
-                    val idToken = result.optString("id_token").takeIf { it.isNotBlank() }
-                    return GoogleAuthorization(profile, token, idToken)
+                    return TokenResult(
+                        accessToken = token,
+                        refreshToken = result.optString("refresh_token"),
+                        scopes = result.optString("scope"),
+                        idToken = result.optString("id_token").takeIf { it.isNotBlank() },
+                        expiresInSeconds = result.optLong("expires_in", 3600L).coerceAtLeast(1L)
+                    )
                 }
                 "authorization_pending" -> Unit
                 "slow_down" -> interval += 5
-                else -> return null // access_denied, expired_token, ...
+                else -> return null
             }
         }
         return null
     }
 
-    suspend fun awaitProfile(context: Context, code: GoogleDeviceCode): GoogleProfile? =
-        awaitAuthorization(context, code)?.profile
+    suspend fun awaitAuthorization(context: Context, code: GoogleDeviceCode): GoogleAuthorization? {
+        val token = awaitToken(code) ?: return null
+        val profile = withContext(Dispatchers.IO) { fetchProfile(token.accessToken) } ?: return null
+        migrateLegacyYouTubeGrant(context)
+        if (token.refreshToken.isNotBlank()) TokenStore.save(context, BASE_REFRESH_KEY, token.refreshToken)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(BASE_SCOPES_KEY, token.scopes)
+            .remove(LEGACY_SCOPES_KEY)
+            .apply()
+        cachedBaseToken = token.accessToken
+        cachedBaseTokenExpiry = System.currentTimeMillis() + token.expiresInSeconds * 1000L - 60_000L
+        return GoogleAuthorization(profile, token.accessToken, token.idToken)
+    }
 
-    /** Scopes the user actually approved (they can untick some on Google's consent screen). */
-    fun hasScope(context: Context, fragment: String): Boolean =
-        (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("scopes", "") ?: "").contains(fragment) &&
-            TokenStore.load(context, "google_refresh") != null
+    /** Stores YouTube credentials separately; they can never replace the account sign-in token. */
+    suspend fun awaitYouTubeAuthorization(context: Context, code: GoogleDeviceCode): Boolean {
+        val token = awaitToken(code) ?: return false
+        if (!token.scopes.split(' ').contains(YOUTUBE_SCOPE) || token.refreshToken.isBlank()) return false
+        TokenStore.save(context, YOUTUBE_REFRESH_KEY, token.refreshToken)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(YOUTUBE_SCOPES_KEY, token.scopes)
+            .apply()
+        cachedYouTubeToken = token.accessToken
+        cachedYouTubeTokenExpiry = System.currentTimeMillis() + token.expiresInSeconds * 1000L - 60_000L
+        youtubeGrantVersion++
+        return true
+    }
 
-    fun hasDrive(context: Context) = hasScope(context, "drive.file")
-    fun hasYouTube(context: Context) = hasScope(context, "youtube.readonly")
+    /** Preserve grants created by older releases before replacing their combined refresh token. */
+    private fun migrateLegacyYouTubeGrant(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldScopes = prefs.getString(LEGACY_SCOPES_KEY, "") ?: ""
+        if (oldScopes.contains(YOUTUBE_SCOPE) && TokenStore.load(context, YOUTUBE_REFRESH_KEY) == null) {
+            TokenStore.load(context, BASE_REFRESH_KEY)?.let {
+                TokenStore.save(context, YOUTUBE_REFRESH_KEY, it)
+                prefs.edit().putString(YOUTUBE_SCOPES_KEY, oldScopes).apply()
+                youtubeGrantVersion++
+            }
+        }
+    }
 
-    /** A valid access token from the stored refresh token, or null when signed out / revoked. Blocking. */
-    fun accessToken(context: Context): String? {
+    fun hasYouTube(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val dedicated = TokenStore.load(context, YOUTUBE_REFRESH_KEY) != null &&
+            (prefs.getString(YOUTUBE_SCOPES_KEY, "") ?: "").contains(YOUTUBE_SCOPE)
+        val legacy = TokenStore.load(context, BASE_REFRESH_KEY) != null &&
+            (prefs.getString(LEGACY_SCOPES_KEY, "") ?: "").contains(YOUTUBE_SCOPE)
+        return dedicated || legacy
+    }
+
+    /** Base identity token used to establish the Liquid account session. */
+    fun accessToken(context: Context): String? =
+        refreshedAccessToken(context, BASE_REFRESH_KEY, youtube = false)
+
+    /** YouTube-only token used by YouTube Data API calls. */
+    fun youtubeAccessToken(context: Context): String? {
+        if (TokenStore.load(context, YOUTUBE_REFRESH_KEY) != null) {
+            return refreshedAccessToken(context, YOUTUBE_REFRESH_KEY, youtube = true)
+        }
+        val legacyScopes = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(LEGACY_SCOPES_KEY, "") ?: ""
+        return if (legacyScopes.contains(YOUTUBE_SCOPE)) {
+            refreshedAccessToken(context, BASE_REFRESH_KEY, youtube = true)
+        } else null
+    }
+
+    private fun refreshedAccessToken(context: Context, tokenKey: String, youtube: Boolean): String? {
         val now = System.currentTimeMillis()
-        cachedToken?.let { if (now < cachedTokenExpiry) return it }
-        val refresh = TokenStore.load(context, "google_refresh") ?: return null
+        val cached = if (youtube) cachedYouTubeToken else cachedBaseToken
+        val expiry = if (youtube) cachedYouTubeTokenExpiry else cachedBaseTokenExpiry
+        if (cached != null && now < expiry) return cached
+        val refresh = TokenStore.load(context, tokenKey) ?: return null
         return try {
             val body = FormBody.Builder()
                 .add("client_id", BuildConfig.GOOGLE_CLIENT_ID)
@@ -136,12 +206,29 @@ object GoogleAuth {
             val json = post(TOKEN_URL, body)
             val token = json.optString("access_token")
             if (token.isBlank()) {
-                // The user revoked access or the test-mode token expired: forget it.
-                if (json.optString("error") == "invalid_grant") signOut(context)
+                if (json.optString("error") == "invalid_grant") {
+                    TokenStore.clear(context, tokenKey)
+                    val scopeKey = if (youtube) YOUTUBE_SCOPES_KEY else BASE_SCOPES_KEY
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(scopeKey).apply()
+                    if (youtube) {
+                        cachedYouTubeToken = null
+                        cachedYouTubeTokenExpiry = 0L
+                        youtubeGrantVersion++
+                    } else {
+                        cachedBaseToken = null
+                        cachedBaseTokenExpiry = 0L
+                    }
+                }
                 null
             } else {
-                cachedToken = token
-                cachedTokenExpiry = now + json.optLong("expires_in", 3600) * 1000L - 60_000L
+                val newExpiry = now + json.optLong("expires_in", 3600L) * 1000L - 60_000L
+                if (youtube) {
+                    cachedYouTubeToken = token
+                    cachedYouTubeTokenExpiry = newExpiry
+                } else {
+                    cachedBaseToken = token
+                    cachedBaseTokenExpiry = newExpiry
+                }
                 token
             }
         } catch (_: Exception) {
@@ -150,9 +237,13 @@ object GoogleAuth {
     }
 
     fun signOut(context: Context) {
-        cachedToken = null
-        cachedTokenExpiry = 0L
-        TokenStore.clear(context, "google_refresh")
+        cachedBaseToken = null
+        cachedBaseTokenExpiry = 0L
+        cachedYouTubeToken = null
+        cachedYouTubeTokenExpiry = 0L
+        TokenStore.clear(context, BASE_REFRESH_KEY)
+        TokenStore.clear(context, YOUTUBE_REFRESH_KEY)
+        youtubeGrantVersion++
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
@@ -167,7 +258,6 @@ object GoogleAuth {
                 name = name,
                 givenName = o.optString("given_name").ifBlank { name.substringBefore(' ') },
                 email = o.optString("email"),
-                // Ask Google for a crisper square crop than the default 96px.
                 pictureUrl = o.optString("picture").replace(Regex("=s\\d+-c"), "=s256-c")
             )
         }

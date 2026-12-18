@@ -6,6 +6,10 @@ import com.magickamy.liquid.data.model.FavoriteItem
 import com.magickamy.liquid.data.model.PlaybackRecord
 import com.magickamy.liquid.data.model.WatchedEpisode
 import com.magickamy.liquid.utils.StorageUtils
+import com.magickamy.liquid.utils.HomeSettings
+import com.magickamy.liquid.utils.WeatherRepository
+import com.magickamy.liquid.utils.ProfileStore
+import com.magickamy.liquid.ui.theme.ThemeManager
 import org.json.JSONObject
 
 /** Rebuilds the outbox from account-scoped durable local state before every network upload. */
@@ -36,8 +40,14 @@ internal object SyncReconciler {
             .associate { item -> playbackId(item) to playbackPayload(item) }
         reconcileKind(app, dao, accountId, "video", "progress", progress)
 
-        reconcileKind(app, dao, accountId, "prefs", "setting",
-            StorageUtils.preferencesForSync(app, accountId))
+        val preferences = StorageUtils.preferencesForSync(app, accountId) +
+            mapOf(
+                "theme" to ThemeManager(app).currentSyncPayload(),
+                "home" to HomeSettings.syncPayload(app),
+                "weather" to WeatherRepository.syncPayload(app),
+            )
+        reconcileKind(app, dao, accountId, "prefs", "setting", preferences)
+        reconcileKind(app, dao, accountId, "account", "profile", ProfileStore.profileForSync(app))
     }
 
     private suspend fun reconcileKind(

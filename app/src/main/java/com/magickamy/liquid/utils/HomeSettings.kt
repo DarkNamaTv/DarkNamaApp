@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONObject
+import com.magickamy.liquid.core.sync.SyncRecorder
 
 /** Launcher Home preferences (kept in their own prefs file so they sync cleanly). */
 object HomeSettings {
@@ -12,7 +14,7 @@ object HomeSettings {
     /** Where the hero slider gets its banners. */
     enum class BannerSource { LATEST, YOUTUBE_SUGGESTED, YOUTUBE_SUBSCRIPTIONS }
 
-    /** Bumped whenever a setting changes (or is restored from the cloud) so the UI reloads. */
+    /** Bumped whenever a setting changes so the UI reloads. */
     var changes by mutableIntStateOf(0)
         private set
 
@@ -25,7 +27,7 @@ object HomeSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("banner_source", source.name).apply()
         changes++
-        CloudSync.schedulePush(context)
+        recordSync(context)
     }
 
     // ----- hero slider speed -----
@@ -39,6 +41,7 @@ object HomeSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt("banner_interval_s", seconds.coerceIn(0, 600)).apply()
         changes++
+        recordSync(context)
     }
 
     // ----- order of the Home rows -----
@@ -59,7 +62,38 @@ object HomeSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("row_order", order.joinToString(",")).apply()
         changes++
+        recordSync(context)
     }
 
     internal fun notifyChanged() { changes++ }
+
+    internal fun resetSyncedSettings(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("banner_source").remove("banner_interval_s").remove("row_order").apply()
+        changes++
+    }
+
+    internal fun syncPayload(context: Context): String = JSONObject()
+        .put("banner_source", bannerSource(context).name)
+        .put("banner_interval_s", bannerIntervalSeconds(context).coerceIn(0, 600))
+        .put("row_order", rowOrder(context).joinToString(","))
+        .toString()
+
+    internal fun applySynced(context: Context, payload: String) {
+        val json = JSONObject(payload)
+        val rows = json.optString("row_order", DEFAULT_ROWS.joinToString(",")).split(",")
+            .filter { it in DEFAULT_ROWS }.distinct()
+        val normalizedRows = rows + DEFAULT_ROWS.filter { it !in rows }
+        val source = BannerSource.entries.firstOrNull { it.name == json.optString("banner_source") } ?: BannerSource.LATEST
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("banner_source", source.name)
+            .putInt("banner_interval_s", json.optInt("banner_interval_s", 5).coerceIn(0, 600))
+            .putString("row_order", normalizedRows.joinToString(","))
+            .apply()
+        changes++
+    }
+
+    private fun recordSync(context: Context) {
+        SyncRecorder.preference(context, "home", syncPayload(context))
+    }
 }

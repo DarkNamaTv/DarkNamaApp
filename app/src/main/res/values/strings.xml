@@ -386,6 +386,12 @@
     <string name="profile_account_connected">Account connected. Synchronization is still being set up.</string>
     <string name="profile_account_not_connected">This Google profile is not connected to a platform account.</string>
     <string name="profile_account_connect">Connect account</string>
+    <string name="profile_youtube_status_on">YouTube access is enabled.</string>
+    <string name="profile_youtube_status_off">Connect YouTube separately to load suggestions and subscriptions.</string>
+    <string name="profile_youtube_connect">Connect YouTube</string>
+    <string name="profile_youtube_connecting">Connecting…</string>
+    <string name="profile_youtube_connected">YouTube access enabled.</string>
+    <string name="profile_youtube_failed">YouTube authorization failed. Please try again.</string>
     <string name="sync_status_loading">Loading synchronization status…</string>
     <string name="sync_status_summary">Pending changes: %1$d · Last successful sync: %2$s</string>
     <string name="sync_local_data_notice">Local-only data is kept separate and is not imported to this account automatically.</string>
@@ -410,11 +416,7 @@
     <string name="home_yt_recent">YouTube · Recently watched</string>
     <string name="home_yt_suggested">YouTube · Suggested for you</string>
     <string name="home_yt_subscriptions">YouTube · Your subscriptions</string>
-    <string name="home_yt_connect">Sign in with Google (profile button, top left) to see YouTube suggestions here. Videos play in SmartTube.</string>
-    <string name="profile_sync_on">Your preferences sync with your Google Drive (a small file named liquid-settings.json).</string>
-    <string name="profile_sync_resign">Sign out and sign in again to enable preference sync and YouTube suggestions.</string>
-    <string name="profile_sync_now">Sync now</string>
-    <string name="profile_sync_done">Preferences saved to your Google account.</string>
+    <string name="home_yt_connect">Connect YouTube in your profile to see suggestions here. Videos play in SmartTube.</string>
     <string name="wallpaper_online_title">Online wallpaper (changes daily)</string>
     <string name="wallpaper_source_bing">Bing · photo of the day</string>
     <string name="wallpaper_source_wallhaven">Wallhaven · popular this month</string>

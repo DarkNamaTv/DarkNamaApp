@@ -86,7 +86,7 @@ object YouTubeFeed {
 
     private suspend fun fetchTrending(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
         trendingCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
-        val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
+        val token = GoogleAuth.youtubeAccessToken(context) ?: return@withContext emptyList()
         val region = Locale.getDefault().country.ifBlank { "US" }
         val body = get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=$region", token)
             ?: get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=US", token)
@@ -97,7 +97,7 @@ object YouTubeFeed {
 
     private suspend fun fetchSubscriptions(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
         subsCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
-        val token = GoogleAuth.accessToken(context) ?: return@withContext emptyList()
+        val token = GoogleAuth.youtubeAccessToken(context) ?: return@withContext emptyList()
         val subs = get("$API/subscriptions?part=snippet&mine=true&maxResults=16&order=relevance", token)
             ?: return@withContext emptyList()
         val channelIds = try {

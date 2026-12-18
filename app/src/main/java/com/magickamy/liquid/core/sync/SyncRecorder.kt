@@ -113,8 +113,14 @@ object SyncRecorder {
 
     fun preference(context: Context, entityId: String, payload: String, accountId: String? = PlatformAccount.storedAccountId(context)) {
         if (accountId == null) return
-        require(entityId in setOf("subtitle", "video_player", "font"))
+        require(entityId in setOf("subtitle", "video_player", "font", "theme", "home", "weather"))
         record(context, accountId, "prefs", "setting", entityId, payload)
+    }
+
+    fun profile(context: Context, localName: String, accountId: String? = PlatformAccount.storedAccountId(context)) {
+        if (accountId == null) return
+        record(context, accountId, "account", "profile", "local_name",
+            JSONObject().put("local_name", localName.trim().take(24)).toString())
     }
 
     private fun members(group: FavoriteGroup): Set<Pair<String, Int>> =

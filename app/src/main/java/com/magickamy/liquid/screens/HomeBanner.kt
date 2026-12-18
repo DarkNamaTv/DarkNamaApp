@@ -70,7 +70,6 @@ import com.magickamy.liquid.data.model.HomeSlide
 import com.magickamy.liquid.ui.home.HomeBannerViewModel
 import com.magickamy.liquid.ui.theme.LiqueedCapsule
 import com.magickamy.liquid.ui.theme.LocalAdaptiveBackdrop
-import com.magickamy.liquid.utils.CloudSync
 import com.magickamy.liquid.utils.HomeSettings
 import com.magickamy.liquid.utils.YouTubeFeed
 import com.magickamy.liquid.ui.theme.LocalVisualStyle
@@ -92,8 +91,8 @@ fun HomeBanner(
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
     val liquid = LocalVisualStyle.current == VisualStyle.LIQUID_GLASS
-    // The slider source (latest / YouTube) can change in Settings or arrive from the cloud copy.
-    LaunchedEffect(HomeSettings.changes, CloudSync.restored) { viewModel.refreshHero() }
+    // The slider source (latest / YouTube) can change in Settings.
+    LaunchedEffect(HomeSettings.changes) { viewModel.refreshHero() }
     if (isTv || liquid) {
         // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
         TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, onOpen = { slide ->

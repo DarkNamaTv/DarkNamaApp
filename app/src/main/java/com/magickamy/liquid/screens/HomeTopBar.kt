@@ -66,7 +66,6 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import com.magickamy.liquid.utils.CloudSync
 import com.magickamy.liquid.utils.DeviceUtils
 import com.magickamy.liquid.utils.GeminiLauncher
 import com.magickamy.liquid.utils.GoogleAuth
@@ -116,8 +115,9 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
     var profileTick by remember { mutableIntStateOf(0) }
-    val greetingName = remember(profileTick) { ProfileStore.greetingName(context) }
-    val picture = remember(profileTick) { ProfileStore.googlePicture(context) }
+    val profileChanges = ProfileStore.changes
+    val greetingName = remember(profileTick, profileChanges) { ProfileStore.greetingName(context) }
+    val picture = remember(profileTick, profileChanges) { ProfileStore.googlePicture(context) }
     var showProfile by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     LaunchedEffect(HomeEvents.profileRequests) {
@@ -452,6 +452,7 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
     val googleEmail = remember(tick) { ProfileStore.googleEmail(context) }
     val googlePicture = remember(tick) { ProfileStore.googlePicture(context) }
     val platformSignedIn = remember(tick) { PlatformAccount.isSignedIn(context) }
+    val youtubeAuthorized = remember(tick) { GoogleAuth.hasYouTube(context) }
     var syncStatus by remember { mutableStateOf<com.magickamy.liquid.core.sync.SyncStatus?>(null) }
     var accountDevices by remember { mutableStateOf<List<com.magickamy.liquid.core.account.PlatformDevice>>(emptyList()) }
     var syncBusy by remember { mutableStateOf(false) }
@@ -491,7 +492,6 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
 
                 if (existingGoogleToken != null) {
                     PlatformAccount.signIn(context, existingGoogleToken)
-                    CloudSync.onSignedIn(context)
                     com.magickamy.liquid.core.sync.SyncScheduler.enqueue(context)
                     syncStatus = com.magickamy.liquid.core.sync.SyncEngine.status(context)
                     accountDevices = PlatformAccount.devices(context)
@@ -505,7 +505,6 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     if (authorization != null) {
                         PlatformAccount.signIn(context, authorization.accessToken)
                         ProfileStore.saveGoogle(context, authorization.profile)
-                        CloudSync.onSignedIn(context)
                         onChanged()
                         tick++
                         com.magickamy.liquid.core.sync.SyncScheduler.enqueue(context)
@@ -521,6 +520,32 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 throw e
             } catch (e: Exception) {
                 message = e.message ?: context.getString(R.string.profile_google_failed)
+            } finally {
+                connecting = false
+                code = null
+            }
+        }
+    }
+
+    fun startYouTubeAuthorization() {
+        if (connecting) return
+        job = scope.launch {
+            connecting = true
+            message = null
+            try {
+                val deviceCode = GoogleAuth.requestYouTubeCode()
+                code = deviceCode
+                if (GoogleAuth.awaitYouTubeAuthorization(context, deviceCode)) {
+                    message = context.getString(R.string.profile_youtube_connected)
+                    tick++
+                    onChanged()
+                } else {
+                    message = context.getString(R.string.profile_youtube_failed)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = e.message ?: context.getString(R.string.profile_youtube_failed)
             } finally {
                 connecting = false
                 code = null
@@ -544,6 +569,25 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 Column {
                     Text(googleName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(googleEmail, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                }
+            }
+            if (pending != null) {
+                Text(stringResource(R.string.profile_google_code_hint, pending.verificationUrl),
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+                Text(pending.userCode, color = MaterialTheme.colorScheme.primary, fontSize = 34.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 4.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.profile_google_waiting), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                TextButton(onClick = { job?.cancel(); code = null }) { Text(stringResource(R.string.cancel)) }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(if (youtubeAuthorized) R.string.profile_youtube_status_on else R.string.profile_youtube_status_off),
+                        color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    if (!youtubeAuthorized) {
+                        TextButton(onClick = { startYouTubeAuthorization() }, enabled = !connecting) {
+                            Text(stringResource(if (connecting) R.string.profile_youtube_connecting else R.string.profile_youtube_connect))
+                        }
+                    }
                 }
             }
             Text(

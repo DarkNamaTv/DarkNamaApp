@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import com.magickamy.liquid.core.sync.SyncRecorder
 import java.util.concurrent.TimeUnit
 
 data class WeatherInfo(val temperature: Int, val code: Int, val isDay: Boolean, val city: String?) {
@@ -107,7 +108,7 @@ object WeatherRepository {
             .putFloat("manual_lat", city.latitude).putFloat("manual_lon", city.longitude)
             .putLong("weather_at", 0L).apply()
         changes++
-        CloudSync.schedulePush(context)
+        SyncRecorder.preference(context, "weather", syncPayload(context))
     }
 
     internal fun notifyChanged() { changes++ }
@@ -117,7 +118,37 @@ object WeatherRepository {
             .remove("manual_city").remove("manual_lat").remove("manual_lon")
             .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
         changes++
-        CloudSync.schedulePush(context)
+        SyncRecorder.preference(context, "weather", syncPayload(context))
+    }
+
+    internal fun resetSyncedSettings(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("manual_city").remove("manual_lat").remove("manual_lon")
+            .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
+        changes++
+    }
+
+    internal fun syncPayload(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val city = prefs.getString("manual_city", null)
+        return JSONObject().put("manual", city != null).put("city", city ?: JSONObject.NULL)
+            .put("latitude", if (city != null) prefs.getFloat("manual_lat", 0f).toDouble() else JSONObject.NULL)
+            .put("longitude", if (city != null) prefs.getFloat("manual_lon", 0f).toDouble() else JSONObject.NULL)
+            .toString()
+    }
+
+    internal fun applySynced(context: Context, payload: String) {
+        val json = JSONObject(payload)
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("weather_at", 0L)
+        if (json.optBoolean("manual") && !json.isNull("city")) {
+            edit.putString("manual_city", json.getString("city"))
+                .putFloat("manual_lat", json.getDouble("latitude").toFloat())
+                .putFloat("manual_lon", json.getDouble("longitude").toFloat())
+        } else {
+            edit.remove("manual_city").remove("manual_lat").remove("manual_lon").putLong("location_at", 0L)
+        }
+        edit.apply()
+        changes++
     }
 
     /** City search for the Settings picker (Open-Meteo geocoding, no key). Blocking: call off the main thread. */

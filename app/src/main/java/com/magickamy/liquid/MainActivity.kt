@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
 fun MainApp() {
     val themeManager = ThemeManager(androidx.compose.ui.platform.LocalContext.current)
     var themeSettings by remember { mutableStateOf(themeManager.loadThemeSettings()) }
+    val remoteThemeChanges = ThemeManager.remoteChanges
     val context = androidx.compose.ui.platform.LocalContext.current
     var fontSettings by remember { mutableStateOf(StorageUtils.loadFontSettings(context)) }
 
@@ -172,14 +173,13 @@ fun MainApp() {
         }
     }
 
-    // Save theme settings when they change (and mirror them to Google Drive when signed in)
+    LaunchedEffect(remoteThemeChanges) {
+        themeSettings = themeManager.loadThemeSettings()
+    }
+
+    // Persist theme settings locally and enqueue the account-scoped sync snapshot.
     LaunchedEffect(themeSettings) {
         themeManager.saveThemeSettings(themeSettings)
-        com.magickamy.liquid.utils.CloudSync.schedulePush(context)
-    }
-    // Settings restored from the Google account: reload the look.
-    LaunchedEffect(com.magickamy.liquid.utils.CloudSync.restored) {
-        if (com.magickamy.liquid.utils.CloudSync.restored > 0) themeSettings = themeManager.loadThemeSettings()
     }
     // Online wallpapers follow the timer chosen in Settings (checked every minute while open).
     LaunchedEffect(themeSettings.wallpaperSource, com.magickamy.liquid.utils.OnlineWallpaper.changes) {
@@ -195,7 +195,10 @@ fun MainApp() {
     
     DarkNamaTheme(themeSettings, fontSettings) {
         MainScreen(
-            onThemeSettingsChanged = { themeSettings = it },
+            onThemeSettingsChanged = {
+                themeSettings = it
+                themeManager.recordThemeSettings(it)
+            },
             onFontSettingsChanged = { fontSettings = it }
         )
     }

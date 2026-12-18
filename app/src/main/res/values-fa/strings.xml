@@ -386,6 +386,12 @@
     <string name="profile_account_connected">حساب متصل است؛ همگام‌سازی هنوز در حال راه‌اندازی است.</string>
     <string name="profile_account_not_connected">این پروفایل گوگل به حساب پلتفرم متصل نیست.</string>
     <string name="profile_account_connect">اتصال حساب</string>
+    <string name="profile_youtube_status_on">دسترسی یوتیوب فعال است.</string>
+    <string name="profile_youtube_status_off">برای پیشنهادها و اشتراک‌های یوتیوب، دسترسی جداگانه لازم است.</string>
+    <string name="profile_youtube_connect">اتصال یوتیوب</string>
+    <string name="profile_youtube_connecting">در حال اتصال…</string>
+    <string name="profile_youtube_connected">دسترسی یوتیوب فعال شد.</string>
+    <string name="profile_youtube_failed">اتصال یوتیوب انجام نشد. دوباره تلاش کنید.</string>
     <string name="sync_status_loading">در حال بارگذاری وضعیت همگام‌سازی…</string>
     <string name="sync_status_summary">تغییرهای در انتظار: %1$d · آخرین همگام‌سازی موفق: %2$s</string>
     <string name="sync_local_data_notice">داده‌های محلی جدا نگه داشته می‌شوند و خودکار به این حساب وارد نمی‌شوند.</string>
@@ -410,11 +416,7 @@
     <string name="home_yt_recent">یوتیوب · اخیراً دیده‌شده</string>
     <string name="home_yt_suggested">یوتیوب · پیشنهادها برای شما</string>
     <string name="home_yt_subscriptions">یوتیوب · اشتراک‌های شما</string>
-    <string name="home_yt_connect">برای دیدن پیشنهادهای یوتیوب با گوگل وارد شوید (دکمه پروفایل، بالا سمت چپ). ویدیوها در اسمارت‌تیوب پخش می‌شوند.</string>
-    <string name="profile_sync_on">تنظیمات شما با گوگل درایو شما همگام می‌شود (یک فایل کوچک به نام liquid-settings.json).</string>
-    <string name="profile_sync_resign">برای فعال شدن همگام‌سازی و پیشنهادهای یوتیوب، خارج و دوباره وارد شوید.</string>
-    <string name="profile_sync_now">همگام‌سازی اکنون</string>
-    <string name="profile_sync_done">تنظیمات در حساب گوگل شما ذخیره شد.</string>
+    <string name="home_yt_connect">برای دیدن پیشنهادهای یوتیوب، دسترسی یوتیوب را از بخش پروفایل متصل کنید. ویدیوها در اسمارت‌تیوب پخش می‌شوند.</string>
     <string name="wallpaper_online_title">تصویر پس‌زمینه آنلاین (روزانه تغییر می‌کند)</string>
     <string name="wallpaper_source_bing">Bing · عکس روز</string>
     <string name="wallpaper_source_wallhaven">Wallhaven · محبوب این ماه</string>
