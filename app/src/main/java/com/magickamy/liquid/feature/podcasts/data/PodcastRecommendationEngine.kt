@@ -4,7 +4,7 @@ package com.magickamy.liquid.feature.podcasts.data
 object PodcastRecommendationEngine {
     data class Profile(val weights: Map<String, Double>) {
         fun topTopics(limit: Int = 3): List<String> =
-            weights.entries.sortedByDescending { it.value }.take(limit).map { it.key }
+            weights.entries.filter { it.value > 0.0 }.sortedByDescending { it.value }.take(limit).map { it.key }
     }
 
     private val topics = linkedMapOf(
