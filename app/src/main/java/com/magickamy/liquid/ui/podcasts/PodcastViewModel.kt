@@ -55,13 +55,12 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             dao.observeEpisodeStates().collect { rows ->
                 val byKey = rows.associateBy { it.episodeKey }
-                val recentItems = buildList {
-                    for (progress in rows.asSequence().filter { it.positionMs > 0L }
-                        .sortedByDescending { it.updatedAtMs }) {
-                        val episode = dao.episode(progress.episodeKey) ?: continue
-                        val show = dao.podcast(episode.feedKey) ?: continue
-                        add(PodcastHistoryItem(episode, show, progress))
-                    }
+                val recentItems = mutableListOf<PodcastHistoryItem>()
+                for (progress in rows.asSequence().filter { it.positionMs > 0L }
+                    .sortedByDescending { it.updatedAtMs }) {
+                    val episode = dao.episode(progress.episodeKey) ?: continue
+                    val show = dao.podcast(episode.feedKey) ?: continue
+                    recentItems += PodcastHistoryItem(episode, show, progress)
                 }
                 val history = recentItems.filter { it.show.contentType == "PODCAST" }.take(10)
                 val audiobookHistory = recentItems.filter { it.show.contentType == "AUDIOBOOK" }.take(10)
