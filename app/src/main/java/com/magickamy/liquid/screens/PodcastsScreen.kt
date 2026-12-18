@@ -347,7 +347,7 @@ private fun PodcastHistoryCard(item: com.magickamy.liquid.feature.podcasts.data.
         val total = item.episode.durationSec?.times(1000L) ?: 0L
         if (total > 0L) {
             androidx.compose.material3.LinearProgressIndicator(
-                progress = { (item.state.positionMs.toFloat() / total).coerceIn(0f, 1f) },
+                progress = (item.state.positionMs.toFloat() / total).coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
