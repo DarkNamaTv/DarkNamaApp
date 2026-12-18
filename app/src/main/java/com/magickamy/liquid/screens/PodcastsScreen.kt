@@ -316,7 +316,6 @@ fun PodcastsScreen(
 private fun PodcastLibrarySquareCard(
     show: PodcastEntity,
     onOpen: () -> Unit,
-    onDismiss: () -> Unit,
 ) {
     Column(
         modifier = Modifier.width(156.dp).aspectRatio(1f)
@@ -339,6 +338,7 @@ private fun PodcastSearchSquareCard(
     result: PodcastSearchResult,
     loading: Boolean,
     onOpen: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     Column(
         modifier = Modifier.width(156.dp).aspectRatio(1f)
