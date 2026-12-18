@@ -72,6 +72,8 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingStart: Pair<String?, Boolean>? = null
     private var repeatFolderOnConnect = false
+    private var lastPersistedEpisodeKey: String? = null
+    private var lastPersistedAtMs: Long = 0L
     private val _state = MutableStateFlow(AudioPlayerUiState())
     val state: StateFlow<AudioPlayerUiState> = _state.asStateFlow()
 
@@ -150,6 +152,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         episode: PodcastEpisodeEntity,
         show: PodcastEntity,
         followingEpisodes: List<PodcastEpisodeEntity> = listOf(episode),
+        startPositionMs: Long = 0L,
     ) {
         viewModelScope.launch {
             val tracks = followingEpisodes.map { item ->
@@ -169,7 +172,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
             dao.putAudioTracks(tracks)
             dao.replaceAudioQueue(tracks.map { it.mediaId })
-            playQueue(tracks.firstOrNull { it.episodeKey == episode.episodeKey }?.mediaId, true)
+            playQueue(tracks.firstOrNull { it.episodeKey == episode.episodeKey }?.mediaId, true, startPositionMs)
         }
     }
 
@@ -345,7 +348,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }
 
-    private suspend fun playQueue(mediaId: String?, autoplay: Boolean) {
+    private suspend fun playQueue(mediaId: String?, autoplay: Boolean, startPositionMs: Long = 0L) {
         val player = controller ?: run {
             pendingStart = mediaId to autoplay
             return
@@ -354,7 +357,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
         if (tracks.isEmpty()) return
         val index = tracks.indexOfFirst { it.mediaId == mediaId }.coerceAtLeast(0)
-        player.setMediaItems(tracks.map(::mediaItem), index, 0L)
+        player.setMediaItems(tracks.map(::mediaItem), index, startPositionMs.coerceAtLeast(0L))
         player.prepare()
         if (autoplay) player.play()
         updatePlaybackState()
@@ -461,6 +464,24 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 .putString("current_media_id", item.mediaId)
                 .putLong("position_ms", position)
                 .apply()
+            val track = dao.audioTrack(item.mediaId)
+            val episodeKey = track?.takeIf { it.sourceType == "PODCAST" }?.episodeKey
+            if (episodeKey != null && (episodeKey != lastPersistedEpisodeKey ||
+                    System.currentTimeMillis() - lastPersistedAtMs >= 5_000L)) {
+                val completed = duration > 0L && position >= (duration - 30_000L).coerceAtLeast(0L)
+                viewModelScope.launch {
+                    dao.putEpisodeState(
+                        com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity(
+                            episodeKey = episodeKey,
+                            positionMs = if (position == 0L) 1L else position,
+                            completed = completed,
+                            updatedAtMs = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                lastPersistedEpisodeKey = episodeKey
+                lastPersistedAtMs = System.currentTimeMillis()
+            }
         }
     }
 
