@@ -26,19 +26,20 @@ data class YouTubeVideo(
     val description: String = "",
     /** Set for videos from a SmartTube channel: the link and app that play it. */
     val intentUri: String = "",
-    val packageName: String = ""
+    val packageName: String = "",
+    val savedAt: Long = 0L
 )
 
 /**
- * YouTube suggestions through Google's official YouTube Data API, using the Google account you
- * signed in with (read-only). These rows are the fallback: when SmartTube's own home channels are
- * readable (see [SmartTubeChannels]) the Home screen shows those instead. Every video plays in
- * SmartTube.
+ * YouTube video metadata through Google's official YouTube Data API using a separate read-only
+ * OAuth grant. Play builds open videos in the official YouTube app; Full builds retain SmartTube
+ * integration where available.
  */
 object YouTubeFeed {
     private const val API = "https://www.googleapis.com/youtube/v3"
     private const val PREFS = "launcher_youtube"
     private const val CACHE_MS = 20 * 60 * 1000L
+    private const val MAX_PERSISTED_AGE_MS = 29L * 24 * 60 * 60 * 1000
 
     /** Most preferred first. The manifest lists the same names. */
     internal val SMARTTUBE_PACKAGES = listOf(
@@ -69,12 +70,26 @@ object YouTubeFeed {
     ): List<YouTubeVideo> {
         OfflineCache.init(context)
         val key = OfflineCache.key(name)
+        val timestampKey = OfflineCache.key("${name}_cached_at")
         val fresh = try { fetch() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
         if (fresh.isNotEmpty()) {
             OfflineCache.write(key, JSONArray().also { array -> fresh.forEach { v -> array.put(JSONObject()
                 .put("id", v.id).put("title", v.title).put("channel", v.channel).put("thumb", v.thumbnail)
                 .put("published", v.publishedAt).put("description", v.description)) } }.toString())
+            OfflineCache.write(timestampKey, System.currentTimeMillis().toString())
             return fresh
+        }
+        // A failed refresh can mean the user revoked YouTube access in Google Account settings.
+        // Do not continue showing Authorized Data after the grant has disappeared.
+        if (!GoogleAuth.hasYouTube(context)) {
+            clearLocalData(context)
+            return emptyList()
+        }
+        val cachedAt = OfflineCache.read(timestampKey)?.toLongOrNull()
+        if (cachedAt == null || System.currentTimeMillis() - cachedAt > MAX_PERSISTED_AGE_MS) {
+            OfflineCache.delete(key)
+            OfflineCache.delete(timestampKey)
+            return emptyList()
         }
         return try {
             val array = JSONArray(OfflineCache.read(key) ?: return emptyList())
@@ -154,20 +169,36 @@ object YouTubeFeed {
     fun recent(context: Context): List<YouTubeVideo> = try {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("recent", "[]") ?: "[]"
         val array = JSONArray(json)
-        (0 until array.length()).map {
+        val now = System.currentTimeMillis()
+        (0 until array.length()).mapNotNull {
             val o = array.getJSONObject(it)
-            YouTubeVideo(o.getString("id"), o.optString("title"), o.optString("channel"), o.optString("thumb"))
+            val savedAt = o.optLong("saved_at", 0L)
+            if (savedAt <= 0L || now - savedAt > MAX_PERSISTED_AGE_MS) return@mapNotNull null
+            YouTubeVideo(o.getString("id"), o.optString("title"), o.optString("channel"),
+                o.optString("thumb"), savedAt = savedAt)
         }
     } catch (_: Exception) {
         emptyList()
     }
 
+    fun clearLocalData(context: Context) {
+        OfflineCache.init(context)
+        listOf("yt_trending", "yt_subscriptions").forEach { name ->
+            OfflineCache.delete(OfflineCache.key(name))
+            OfflineCache.delete(OfflineCache.key("${name}_cached_at"))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("recent").apply()
+        trendingCache = null
+        subsCache = null
+    }
+
     private fun remember(context: Context, video: YouTubeVideo) {
-        val updated = (listOf(video) + recent(context).filter { it.id != video.id }).take(20)
+        val updated = (listOf(video.copy(savedAt = System.currentTimeMillis())) +
+            recent(context).filter { it.id != video.id }).take(20)
         val array = JSONArray()
         updated.forEach {
             array.put(JSONObject().put("id", it.id).put("title", it.title)
-                .put("channel", it.channel).put("thumb", it.thumbnail))
+                .put("channel", it.channel).put("thumb", it.thumbnail).put("saved_at", it.savedAt))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("recent", array.toString()).apply()
     }
@@ -178,11 +209,12 @@ object YouTubeFeed {
         try { context.packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false }
     }
 
-    /** Plays [video] in SmartTube (or whichever app handles YouTube links if SmartTube is missing). */
+    /** Opens videos in official YouTube on Play; Full keeps its existing SmartTube preference. */
     fun open(context: Context, video: YouTubeVideo) {
         remember(context, video)
         val uri = Uri.parse("https://www.youtube.com/watch?v=${video.id}")
-        val pkg = smartTubePackage(context)
+        val pkg = if (com.magickamy.liquid.BuildConfig.IS_PLAY) "com.google.android.youtube"
+            else smartTubePackage(context)
         val withPackage = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
             if (pkg != null) setPackage(pkg)
         }

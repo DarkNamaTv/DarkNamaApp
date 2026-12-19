@@ -379,6 +379,15 @@
     <string name="home_minutes_left">%d min left</string>
     <string name="profile_google_signin">Sign in with Google</string>
     <string name="profile_google_signout">Sign out</string>
+    <string name="profile_delete_account">Delete account</string>
+    <string name="profile_delete_account_title">Delete your Liquid account?</string>
+    <string name="profile_delete_account_message">This permanently deletes your Liquid account, synced favorites, playback progress, settings, device sessions and account data from our servers. This cannot be undone. Your local app data may remain on this device.</string>
+    <string name="profile_account_deleted">Your Liquid account and server data have been deleted.</string>
+    <string name="profile_delete_account_failed">Account deletion failed. Please try again.</string>
+    <string name="home_button_setup">Set up remote Home button</string>
+    <string name="home_button_disclosure_title">About the Home button service</string>
+    <string name="home_button_disclosure_message">Liquid uses Android AccessibilityService only to filter the remote\'s Home key and open Liquid. After a reboot, it may bring Liquid to the foreground once during the first three minutes. It does not read screen content, inspect text, collect accessibility data, or send it to any server. Holding Home opens Android Settings. You can disable this service at any time in Accessibility settings.</string>
+    <string name="home_button_open_settings">Open Accessibility settings</string>
     <string name="profile_google_code_hint">On your phone or computer, open %1$s and enter this code:</string>
     <string name="profile_google_waiting">Waiting for approval…</string>
     <string name="profile_google_failed">Sign-in did not complete. Please try again.</string>
@@ -445,7 +454,7 @@
     <string name="home_app_not_offered">This TV does not let you choose a home app. Use the Home button override.</string>
     <string name="home_app_note">Google TV usually ignores the first option, so use the second: a short press of Home opens Liquid, holding Home opens TV settings. Turn it off in the same place to go back.</string>
     <string name="home_button_service_name">Liquid Home button</string>
-    <string name="home_button_service_description">Opens Liquid when you press Home on the remote. It only watches the Home button and cannot read the screen.</string>
+    <string name="home_button_service_description">Filters the remote\'s Home key to open Liquid; may bring Liquid to the foreground once shortly after reboot. It cannot access screen content.</string>
     <string name="tray_reorder">Reorder apps</string>
     <string name="tray_reorder_done">Done</string>
     <string name="tray_reorder_hint">Press OK on an app to pick it up, move it with left and right, press OK to put it down.</string>

@@ -129,6 +129,20 @@ object PlatformAccount {
         }
     }
 
+    /** Permanently deletes the server account and its synced data, then clears this device's session. */
+    suspend fun deleteAccount(context: Context): Unit = withContext(Dispatchers.IO) {
+        sessionMutex.withLock {
+            authenticatedRequest(context, "/v1/me", method = "DELETE")
+            TokenStore.clearSecure(context, SESSION_KEY, REFRESH_TOKEN_KEY)
+            if (!context.getSharedPreferences(ACCOUNT_PREFS, Context.MODE_PRIVATE).edit().clear().commit()) {
+                throw IOException("Unable to clear the saved account identity.")
+            }
+            accessToken = null
+            accessTokenExpiresAt = 0L
+            accessTokenOwnerId = null
+        }
+    }
+
     suspend fun signOut(context: Context): Unit = withContext(Dispatchers.IO) {
         sessionMutex.withLock {
         var failure: Exception? = null

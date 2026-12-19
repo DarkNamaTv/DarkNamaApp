@@ -44,16 +44,18 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     private var downloadJob: Job? = null
 
     init {
-        // No partial APK can be installed after a process restart.
-        File(updateDirectory, "DarkNama.apk.part").delete()
+        // Play builds are updated exclusively by Google Play.
+        if (!BuildConfig.IS_PLAY) File(updateDirectory, "DarkNama.apk.part").delete()
     }
 
     fun setAutomaticChecks(enabled: Boolean) {
+        if (BuildConfig.IS_PLAY) return
         preferences.edit().putBoolean(AUTO_ENABLED, enabled).apply()
         _automaticChecks.value = enabled
     }
 
     fun checkAutomatically() {
+        if (BuildConfig.IS_PLAY) return
         if (!_automaticChecks.value || _state.value.checking || _state.value.downloading) return
         val now = System.currentTimeMillis()
         val previous = preferences.getLong(LAST_AUTO_CHECK, 0L)
@@ -67,6 +69,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun checkForUpdates(manual: Boolean = true) {
+        if (BuildConfig.IS_PLAY) return
         if (_state.value.downloading) {
             if (manual) openUpdate()
             return
@@ -98,6 +101,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openUpdate() {
+        if (BuildConfig.IS_PLAY) return
         if (_state.value.release != null || _state.value.error != null)
             _state.update { it.copy(showDialog = true) }
         else checkForUpdates()
@@ -108,6 +112,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     fun consumeUpToDateNotice() { _state.update { it.copy(upToDateNotice = false) } }
 
     fun startDownload() {
+        if (BuildConfig.IS_PLAY) return
         val release = _state.value.release ?: return
         val asset = release.asset ?: run {
             _state.update { it.copy(error = UpdateError.NO_APK, showDialog = true) }
@@ -144,6 +149,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun cancelDownload() {
+        if (BuildConfig.IS_PLAY) return
         if (!_state.value.downloading) return
         downloadJob?.cancel()
         _state.update { it.copy(downloading = false, progress = null,
@@ -152,6 +158,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun installFailed(missingFile: Boolean = false) {
+        if (BuildConfig.IS_PLAY) return
         if (missingFile) preferences.edit().remove(DOWNLOADED_VERSION).apply()
         _state.update { it.copy(downloadedFile = if (missingFile) null else it.downloadedFile,
             error = if (missingFile) UpdateError.MISSING_FILE else UpdateError.INSTALL,

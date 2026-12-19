@@ -147,7 +147,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val statusTop = if (isTv) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // YouTube rows (official API via your Google account; videos play in SmartTube).
     val signedInYouTube = remember(resumes, GoogleAuth.youtubeGrantVersion) { GoogleAuth.hasYouTube(context) }
-    val recentVideos = remember(resumes) { YouTubeFeed.recent(context) }
+    val recentVideos = remember(resumes, GoogleAuth.youtubeGrantVersion) { YouTubeFeed.recent(context) }
     val suggestedVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
         value = if (signedInYouTube) YouTubeFeed.trending(context) else emptyList()
     }

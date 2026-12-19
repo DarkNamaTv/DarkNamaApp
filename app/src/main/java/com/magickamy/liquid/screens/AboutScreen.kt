@@ -33,6 +33,8 @@ import com.magickamy.liquid.navigation.tvFocusItem
 import com.magickamy.liquid.ui.theme.IconButton
 
 private const val PROJECT_WEBSITE = "https://liqueed.magickamy.ir"
+private const val PRIVACY_POLICY_URL = "https://liqueed.magickamy.ir/privacy.html"
+private const val ACCOUNT_DELETION_URL = "https://liqueed.magickamy.ir/account-deletion.html"
 
 @Composable
 fun AboutScreen(navController: NavController?) {
@@ -58,6 +60,34 @@ fun AboutScreen(navController: NavController?) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(28.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().tvFocusItem("about-privacy")
+                .tvFocusBorder(MaterialTheme.shapes.large)
+                .clickable {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL))) }
+                }.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Privacy Policy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("How Liquid handles your data", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().tvFocusItem("about-delete-account")
+                .tvFocusBorder(MaterialTheme.shapes.large)
+                .clickable {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ACCOUNT_DELETION_URL))) }
+                }.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Delete account", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Request deletion without signing in", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().tvFocusItem("about-website")
                 .tvFocusBorder(MaterialTheme.shapes.large)

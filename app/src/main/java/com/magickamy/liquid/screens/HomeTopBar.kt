@@ -1,6 +1,11 @@
 package com.magickamy.liquid.screens
 
+import com.magickamy.liquid.BuildConfig
+
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.magickamy.liquid.auth.GoogleAuthorizationActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +36,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
 import com.magickamy.liquid.ui.theme.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +75,7 @@ import kotlinx.coroutines.launch
 import com.magickamy.liquid.utils.DeviceUtils
 import com.magickamy.liquid.utils.GeminiLauncher
 import com.magickamy.liquid.utils.GoogleAuth
+import com.magickamy.liquid.utils.YouTubeFeed
 import com.magickamy.liquid.utils.GoogleDeviceCode
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -444,7 +451,7 @@ private fun NotificationsDialog(updateVersion: String?, onOpenUpdate: () -> Unit
 }
 
 @Composable
-private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     val signedIn = remember(tick) { ProfileStore.isGoogleSignedIn(context) }
@@ -460,8 +467,61 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(ProfileStore.localName(context)) }
     var code by remember { mutableStateOf<GoogleDeviceCode?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showHomeDisclosure by remember { mutableStateOf(false) }
+    val isTv = remember(context) { DeviceUtils.isTv(context) }
     var job by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    var mobileAuthPurpose by remember { mutableStateOf<String?>(null) }
+    val mobileAuthLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val purpose = mobileAuthPurpose
+        mobileAuthPurpose = null
+        val data = result.data
+        val token = data?.getStringExtra(GoogleAuthorizationActivity.EXTRA_ACCESS_TOKEN)
+        if (result.resultCode != android.app.Activity.RESULT_OK || token.isNullOrBlank()) {
+            message = data?.getStringExtra(GoogleAuthorizationActivity.EXTRA_ERROR)
+                ?: "Google authorization was cancelled."
+            connecting = false
+        } else {
+            val granted = data.getStringArrayExtra(GoogleAuthorizationActivity.EXTRA_GRANTED_SCOPES)?.toSet().orEmpty()
+            job = scope.launch {
+                try {
+                    when (purpose) {
+                        "base" -> {
+                            val profile = GoogleAuth.mobileProfile(token)
+                                ?: error("Google did not return your profile.")
+                            PlatformAccount.signIn(context, token)
+                            ProfileStore.saveGoogle(context, profile)
+                            com.magickamy.liquid.core.sync.SyncScheduler.enqueue(context)
+                            syncStatus = com.magickamy.liquid.core.sync.SyncEngine.status(context)
+                            accountDevices = PlatformAccount.devices(context)
+                            message = context.getString(R.string.profile_account_connected)
+                        }
+                        "youtube" -> {
+                            if (!granted.contains("https://www.googleapis.com/auth/youtube.readonly")) {
+                                error("YouTube read permission was not granted.")
+                            }
+                            val profile = GoogleAuth.mobileProfile(token)
+                                ?: error("Google did not return your profile.")
+                            ProfileStore.saveGoogle(context, profile)
+                            GoogleAuth.acceptMobileYouTubeAuthorization(context, token)
+                            message = context.getString(R.string.profile_youtube_connected)
+                        }
+                    }
+                    tick++
+                    onChanged()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message = e.message ?: context.getString(R.string.profile_google_failed)
+                } finally {
+                    connecting = false
+                }
+            }
+        }
+    }
 
     LaunchedEffect(platformSignedIn, tick) {
         if (platformSignedIn) {
@@ -479,6 +539,15 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
 
     fun startSignIn() {
         if (connecting) return
+        if (!isTv) {
+            connecting = true
+            message = null
+            mobileAuthPurpose = "base"
+            mobileAuthLauncher.launch(GoogleAuthorizationActivity.createIntent(
+                context, listOf("openid", "email", "profile")
+            ))
+            return
+        }
         job = scope.launch {
             connecting = true
             message = null
@@ -529,6 +598,15 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
 
     fun startYouTubeAuthorization() {
         if (connecting) return
+        if (!isTv) {
+            connecting = true
+            message = null
+            mobileAuthPurpose = "youtube"
+            mobileAuthLauncher.launch(GoogleAuthorizationActivity.createIntent(
+                context, listOf("openid", "email", "profile", "https://www.googleapis.com/auth/youtube.readonly")
+            ))
+            return
+        }
         job = scope.launch {
             connecting = true
             message = null
@@ -584,10 +662,15 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     Text(stringResource(if (youtubeAuthorized) R.string.profile_youtube_status_on else R.string.profile_youtube_status_off),
                         color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.weight(1f))
                     if (!youtubeAuthorized) {
-                        TextButton(onClick = { startYouTubeAuthorization() }, enabled = !connecting) {
+                        TextButton(onClick = { startYouTubeAuthorization() }, enabled = !connecting && (!isTv || GoogleAuth.isConfigured)) {
                             Text(stringResource(if (connecting) R.string.profile_youtube_connecting else R.string.profile_youtube_connect))
                         }
                     }
+                }
+            }
+            if (isTv && !BuildConfig.IS_PLAY) {
+                TextButton(onClick = { showHomeDisclosure = true }) {
+                    Text(stringResource(R.string.home_button_setup))
                 }
             }
             Text(
@@ -668,7 +751,7 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 Text(it, color = if (platformSignedIn) Color(0xFFB9F6CA) else Color(0xFFFF8A80), fontSize = 13.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!platformSignedIn && GoogleAuth.isConfigured) {
+                if (!platformSignedIn && (!isTv || GoogleAuth.isConfigured)) {
                     Button(onClick = { startSignIn() }, enabled = !connecting) {
                         Text(stringResource(if (connecting) R.string.sync_status_loading else R.string.profile_account_connect))
                     }
@@ -677,18 +760,29 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     job = scope.launch {
                         message = null
                         try {
+                            if (GoogleAuth.hasYouTube(context)) {
+                                if (!GoogleAuth.disconnectYouTube(context)) {
+                                    message = "Could not revoke YouTube access. Revoke Liquid from Google Account security settings, then try again."
+                                    return@launch
+                                }
+                                YouTubeFeed.clearLocalData(context)
+                            }
                             if (platformSignedIn) PlatformAccount.signOut(context)
+                            ProfileStore.signOutGoogle(context)
+                            onChanged()
+                            tick++
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             message = e.message ?: context.getString(R.string.profile_google_failed)
-                        } finally {
-                            ProfileStore.signOutGoogle(context)
-                            onChanged()
-                            tick++
                         }
                     }
                 }) { Text(stringResource(R.string.profile_google_signout)) }
+                if (platformSignedIn) {
+                    TextButton(onClick = { showDeleteConfirmation = true }, enabled = !connecting && !syncBusy) {
+                        Text(stringResource(R.string.profile_delete_account), color = Color(0xFFFF8A80))
+                    }
+                }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
         } else if (pending != null) {
@@ -701,12 +795,22 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
             TextButton(onClick = { job?.cancel(); code = null }) { Text(stringResource(R.string.cancel)) }
         } else {
             Text(stringResource(R.string.profile_hint), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-            if (GoogleAuth.isConfigured) {
+            if (!isTv || GoogleAuth.isConfigured) {
                 Button(onClick = { startSignIn() }) { Text(stringResource(R.string.profile_google_signin)) }
             } else {
                 Text(stringResource(R.string.profile_google_not_configured), color = Color(0xFFFFB46B), fontSize = 13.sp)
             }
             message?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp) }
+            if (platformSignedIn) {
+                TextButton(onClick = { showDeleteConfirmation = true }, enabled = !connecting) {
+                    Text(stringResource(R.string.profile_delete_account), color = Color(0xFFFF8A80))
+                }
+            }
+            if (isTv && !BuildConfig.IS_PLAY) {
+                TextButton(onClick = { showHomeDisclosure = true }) {
+                    Text(stringResource(R.string.home_button_setup))
+                }
+            }
             OutlinedTextField(
                 value = name, onValueChange = { name = it.take(24) }, singleLine = true,
                 label = { Text(stringResource(R.string.profile_name_label)) },
@@ -727,5 +831,72 @@ private fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!connecting) showDeleteConfirmation = false },
+            title = { Text(stringResource(R.string.profile_delete_account_title)) },
+            text = { Text(stringResource(R.string.profile_delete_account_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !connecting,
+                    onClick = {
+                        job = scope.launch {
+                            connecting = true
+                            message = null
+                            try {
+                                if (GoogleAuth.hasYouTube(context)) {
+                                    if (!GoogleAuth.disconnectYouTube(context)) {
+                                        message = "Could not revoke YouTube access. Revoke Liquid from Google Account security settings, then try again."
+                                        return@launch
+                                    }
+                                    YouTubeFeed.clearLocalData(context)
+                                }
+                                PlatformAccount.deleteAccount(context)
+                                ProfileStore.signOutGoogle(context)
+                                onChanged()
+                                tick++
+                                message = context.getString(R.string.profile_account_deleted)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                message = e.message ?: context.getString(R.string.profile_delete_account_failed)
+                            } finally {
+                                connecting = false
+                                showDeleteConfirmation = false
+                            }
+                        }
+                    }
+                ) { Text(stringResource(R.string.profile_delete_account), color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }, enabled = !connecting) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showHomeDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showHomeDisclosure = false },
+            title = { Text(stringResource(R.string.home_button_disclosure_title)) },
+            text = { Text(stringResource(R.string.home_button_disclosure_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showHomeDisclosure = false
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }) { Text(stringResource(R.string.home_button_open_settings)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHomeDisclosure = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }

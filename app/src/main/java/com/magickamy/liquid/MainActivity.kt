@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.magickamy.liquid.components.UpdateDialog
 import com.magickamy.liquid.components.tvFocusBorder
 import com.magickamy.liquid.ui.settings.UpdateViewModel
+import com.magickamy.liquid.ui.settings.UpdateUiState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
             enableEdgeToEdge()
         }
         
-        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true) {
+        if (!BuildConfig.IS_PLAY && intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true) {
             ViewModelProvider(this)[UpdateViewModel::class.java].openUpdate()
         }
         pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
@@ -140,7 +141,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         // As the home app, every press of the remote's Home key lands here.
         if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) homePresses++
-        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) {
+        if (!BuildConfig.IS_PLAY && intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) {
             ViewModelProvider(this)[UpdateViewModel::class.java].openUpdate()
         }
         pendingRoute = intent.getStringExtra(EXTRA_OPEN_ROUTE)
@@ -236,13 +237,14 @@ fun MainScreen(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
     val entryId = currentBackStackEntry?.id
-    val updates: UpdateViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
-    val updateState by updates.state.collectAsState()
-    val automaticChecks by updates.automaticChecks.collectAsState()
+    val updates: UpdateViewModel? = if (BuildConfig.IS_PLAY) null else
+        viewModel(viewModelStoreOwner = context as ComponentActivity)
+    val updateState = updates?.state?.collectAsState()?.value ?: UpdateUiState()
+    val automaticChecks = updates?.automaticChecks?.collectAsState()?.value ?: false
 
     LaunchedEffect(currentRoute, automaticChecks) {
         if ((currentRoute == AppScreens.Movies.route || currentRoute == AppScreens.Home.route) &&
-            automaticChecks) updates.checkAutomatically()
+            automaticChecks) updates?.checkAutomatically()
     }
     // Home key while running as the launcher: return to the Home screen (TV only).
     val homePresses = MainActivity.homePresses
@@ -257,7 +259,7 @@ fun MainScreen(
     LaunchedEffect(updateState.upToDateNotice) {
         if (updateState.upToDateNotice) {
             Toast.makeText(context, context.getString(R.string.app_up_to_date), Toast.LENGTH_SHORT).show()
-            updates.consumeUpToDateNotice()
+            updates?.consumeUpToDateNotice()
         }
     }
 
@@ -382,7 +384,7 @@ fun MainScreen(
             }
         }
     }
-    UpdateDialog(updates)
+    updates?.let { UpdateDialog(it) }
     if (isTv && showExitDialog) {
         val cancelFocus = remember { FocusRequester() }
         LaunchedEffect(showExitDialog) {

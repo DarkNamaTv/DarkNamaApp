@@ -10,7 +10,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Opens DarkNama when the remote's Home button is pressed, for TVs (Google TV above all) that
+ * Opens Liquid when the remote's Home button is pressed, for TVs (Google TV above all) that
  * ignore third-party home apps. It only filters key events: it cannot read the screen, and every
  * key other than Home passes through untouched. Holding Home opens the TV's settings.
  *

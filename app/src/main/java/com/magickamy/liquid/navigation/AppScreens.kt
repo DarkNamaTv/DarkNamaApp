@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.magickamy.liquid.R
+import com.magickamy.liquid.BuildConfig
 
 sealed class AppScreens(
     val route: String,
@@ -157,7 +158,7 @@ sealed class AppScreens(
 
     companion object {
         // The phone bar stays unchanged; TV can also navigate directly to Settings.
-        val screens = listOf(Movies, Series, LiveTv, Search, Podcasts, Favorites)
+        val screens = if (BuildConfig.IS_PLAY) listOf(Podcasts) else listOf(Movies, Series, LiveTv, Search, Podcasts, Favorites)
         val sidebarScreens = listOf(Home) + screens + Settings
 
         /** Phone bottom bar: Home first, then the sections. */
@@ -172,7 +173,7 @@ sealed class AppScreens(
             route == Search.route || route?.startsWith("country/") == true -> Search
             route == Favorites.route -> Favorites
             route == Settings.route || route == About.route || route?.startsWith("settings/") == true -> Settings
-            else -> Movies
+            else -> if (BuildConfig.IS_PLAY) Home else Movies
         }
     }
 }

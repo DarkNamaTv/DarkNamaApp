@@ -1,0 +1,75 @@
+name: Publish Play APK to Cloudflare Pages
+
+on:
+  workflow_run:
+    workflows: ["Build Google Play AAB"]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download Play APK from the completed build
+        uses: actions/download-artifact@v4
+        with:
+          pattern: liquid-google-play-apk-*
+          path: /tmp/play-apk
+          merge-multiple: true
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Checkout landing website
+        uses: actions/checkout@v4
+        with:
+          repository: Magickamy/LANDING
+          ref: main
+          path: site
+          persist-credentials: false
+
+      - name: Prepare Pages-safe APK assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find /tmp/play-apk -type f -name 'app-play-release.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::Play APK artifact is missing"; exit 1; }
+          mkdir -p dist/downloads
+          python3 - "$APK" <<'PY'
+          import hashlib, json, pathlib, sys
+          source = pathlib.Path(sys.argv[1])
+          data = source.read_bytes()
+          chunk_size = 20 * 1024 * 1024
+          output = pathlib.Path("dist/downloads")
+          parts = []
+          for index, offset in enumerate(range(0, len(data), chunk_size)):
+              name = f"liquid-play.apk.part{index:02d}"
+              (output / name).write_bytes(data[offset:offset + chunk_size])
+              parts.append(name)
+          manifest = {
+              "filename": "Liquid-Play.apk",
+              "size": len(data),
+              "sha256": hashlib.sha256(data).hexdigest(),
+              "parts": parts
+          }
+          (output / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")))
+          print(f"Prepared {len(parts)} parts; size={len(data)} bytes; SHA256={manifest['sha256']}")
+          PY
+
+      - name: Copy website files
+        run: |
+          rsync -a --exclude='.git' --exclude='.github' --exclude='README.md' --exclude='LICENSE' site/ dist/
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Add CLOUDFLARE_API_TOKEN to Liquid repository Actions secrets"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Add CLOUDFLARE_ACCOUNT_ID to Liquid repository Actions variables"; exit 1; }
+          npx --yes wrangler@4 pages deploy dist --project-name=liqueed-ui --branch=main

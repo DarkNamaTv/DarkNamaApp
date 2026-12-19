@@ -59,13 +59,13 @@ jobs:
           echo "Release keystore and alias validated."
 
       - name: Build signed release APK
-        run: ./gradlew assembleRelease --stacktrace -x lint
+        run: ./gradlew assembleFullRelease --stacktrace -x lint
 
       - name: Verify APK signature
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          APK="$(find app/build/outputs/apk/full/release -name '*.apk' -type f | head -n 1)"
           if [[ -z "$APK" ]]; then
             echo "::error::Release APK was not produced."
             exit 1

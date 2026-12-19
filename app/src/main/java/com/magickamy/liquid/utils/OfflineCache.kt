@@ -41,6 +41,10 @@ object OfflineCache {
         null
     }
 
+    fun delete(key: String) {
+        try { dir?.let { File(it, key).delete() } } catch (_: Exception) { }
+    }
+
     fun write(key: String, body: String) {
         val folder = dir ?: return
         try {

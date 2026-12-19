@@ -13,11 +13,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.magickamy.liquid.BuildConfig
 import com.magickamy.liquid.data.model.FontSettings
 import com.magickamy.liquid.screens.AboutScreen
 import com.magickamy.liquid.screens.CountryScreen
 import com.magickamy.liquid.screens.FavoritesScreen
 import com.magickamy.liquid.screens.HomeScreen
+import com.magickamy.liquid.screens.PlayHomeScreen
+import com.magickamy.liquid.screens.PlaySettingsScreen
 import com.magickamy.liquid.ui.home.HomeBannerViewModel
 import com.magickamy.liquid.screens.LiveTvScreen
 import com.magickamy.liquid.screens.MoviesScreen
@@ -57,12 +60,12 @@ fun AppNavigation(
 ) {
     val context = LocalContext.current
     // ViewModels are shared across destinations so filtering and server failover survive Back.
-    val moviesViewModel = viewModel<MoviesViewModel>()
-    val seriesViewModel = viewModel<SeriesViewModel>()
-    val searchViewModel = viewModel<SearchViewModel>()
-    val countryViewModel = viewModel<CountryViewModel>()
-    val liveTvViewModel = viewModel<LiveTvViewModel>()
-    val bannerViewModel = viewModel<HomeBannerViewModel>()
+    val moviesViewModel = if (BuildConfig.IS_PLAY) null else viewModel<MoviesViewModel>()
+    val seriesViewModel = if (BuildConfig.IS_PLAY) null else viewModel<SeriesViewModel>()
+    val searchViewModel = if (BuildConfig.IS_PLAY) null else viewModel<SearchViewModel>()
+    val countryViewModel = if (BuildConfig.IS_PLAY) null else viewModel<CountryViewModel>()
+    val liveTvViewModel = if (BuildConfig.IS_PLAY) null else viewModel<LiveTvViewModel>()
+    val bannerViewModel = if (BuildConfig.IS_PLAY) null else viewModel<HomeBannerViewModel>()
     val audioPlayerViewModel = viewModel<AudioPlayerViewModel>()
 
     NavHost(
@@ -83,20 +86,22 @@ fun AppNavigation(
             }, backgroundColor = MaterialTheme.colorScheme.background)
         } }
         composable(AppScreens.Home.route) { entry -> TvDestination(entry) {
-            HomeScreen(navController = navController, bannerViewModel = bannerViewModel)
+            if (BuildConfig.IS_PLAY) PlayHomeScreen(navController) else HomeScreen(navController = navController, bannerViewModel = requireNotNull(bannerViewModel))
         } }
+        if (!BuildConfig.IS_PLAY) {
         composable(AppScreens.Movies.route) { entry -> TvDestination(entry) {
-            MoviesScreen(viewModel = moviesViewModel, navController = navController)
+            MoviesScreen(viewModel = requireNotNull(moviesViewModel), navController = navController)
         } }
         composable(AppScreens.Series.route) { entry -> TvDestination(entry) {
-            SeriesScreen(viewModel = seriesViewModel, navController = navController)
+            SeriesScreen(viewModel = requireNotNull(seriesViewModel), navController = navController)
         } }
         composable(AppScreens.Search.route) { entry -> TvDestination(entry) {
-            SearchScreen(viewModel = searchViewModel, navController = navController)
+            SearchScreen(viewModel = requireNotNull(searchViewModel), navController = navController)
         } }
         composable(AppScreens.LiveTv.route) { entry -> TvDestination(entry) {
-            LiveTvScreen(viewModel = liveTvViewModel, navController = navController)
+            LiveTvScreen(viewModel = requireNotNull(liveTvViewModel), navController = navController)
         } }
+        }
         composable(AppScreens.Podcasts.route) { entry -> TvDestination(entry) {
             PodcastsScreen(navController = navController, audioPlayer = audioPlayerViewModel)
         } }
@@ -104,11 +109,13 @@ fun AppNavigation(
             AudioPlayerScreen(onBack = { navController.popBackStack() }, viewModel = audioPlayerViewModel)
         } }
         composable(AppScreens.Settings.route) { entry -> TvDestination(entry) {
-            SettingsScreen(onThemeSettingsChanged, onFontSettingsChanged, navController)
+            if (BuildConfig.IS_PLAY) PlaySettingsScreen(navController) else SettingsScreen(onThemeSettingsChanged, onFontSettingsChanged, navController)
         } }
+        if (!BuildConfig.IS_PLAY) {
         composable(AppScreens.Favorites.route) { entry -> TvDestination(entry) {
             FavoritesScreen(navController)
         } }
+        }
         composable(AppScreens.About.route) { entry -> TvDestination(entry) {
             AboutScreen(navController)
         } }
@@ -118,15 +125,18 @@ fun AppNavigation(
         composable(AppScreens.LiqueedSettings.route) { entry -> TvDestination(entry) {
             LiqueedSettingsScreen(navController)
         } }
+        if (!BuildConfig.IS_PLAY) {
         composable(AppScreens.PlayerSettings.route) { entry -> TvDestination(entry) {
             PlayerSettingsScreen(navController)
         } }
         composable(AppScreens.ServerSettings.route) { entry -> TvDestination(entry) {
             ServerSettingsScreen(navController)
         } }
+        }
         composable(AppScreens.FontSettings.route) { entry -> TvDestination(entry) {
             FontSettingsScreen(navController, onFontSettingsChanged)
         } }
+        if (!BuildConfig.IS_PLAY) {
         composable(AppScreens.SingleMovie.route,
             arguments = listOf(navArgument("movieId") { defaultValue = "0" })) { entry ->
             TvDestination(entry) {
@@ -143,8 +153,9 @@ fun AppNavigation(
             arguments = listOf(navArgument("countryId") { defaultValue = "0" })) { entry ->
             TvDestination(entry) {
                 CountryScreen(entry.arguments?.getString("countryId")?.toIntOrNull() ?: 0,
-                    viewModel = countryViewModel, navController = navController)
+                    viewModel = requireNotNull(countryViewModel), navController = navController)
             }
+        }
         }
     }
 }

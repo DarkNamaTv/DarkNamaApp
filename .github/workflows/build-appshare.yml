@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to create release for (e.g., v5.0.0)'
+        description: 'Tag to create release for (e.g., v5.1.1)'
         required: true
-        default: 'v5.0.0'
+        default: 'v5.1.1'
 
 jobs:
   build:
@@ -132,7 +132,7 @@ jobs:
           # Preserve Gradle's exit code while surfacing compiler errors as check
           # annotations. Raw job logs are not always available to PR reviewers.
           set +e
-          ./gradlew assembleRelease --stacktrace -x lint \
+          ./gradlew assembleFullRelease --stacktrace -x lint \
             -PappVersionName="${APP_VERSION_NAME}" 2>&1 | tee release-build.log
           result=${PIPESTATUS[0]}
           set -e
@@ -147,7 +147,7 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/release/app-universal-release.apk \
+          cp app/build/outputs/apk/full/release/app-universal-release.apk \
              release/Liquid-${TAG_NAME}.apk
 
       - name: Create Release
@@ -171,7 +171,7 @@ jobs:
             - New features and bug fixes
 
             ### Download Options
-            - [Universal APK (all architectures)](https://github.com/${{ github.repository }}/releases/download/${{ env.TAG_NAME }}/Liquid-${{ env.TAG_NAME }}.apk) - Compatible with all devices
+            - [Universal APK (all architectures)](https://github.com/${{ github.repository }}/releases/download/${{ env.TAG_NAME }}/Liquid-${{ env.TAG_NAME }}.apk) - Direct installation
 
             ### Installation
             1. Download the appropriate APK file for your device

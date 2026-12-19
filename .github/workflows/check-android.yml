@@ -32,14 +32,14 @@ jobs:
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew --build-cache --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --build-cache --no-daemon :app:assembleFullDebug :app:assembleFullDebugAndroidTest :app:assemblePlayDebug
       - name: Upload app and instrumentation APKs
         uses: actions/upload-artifact@v4
         with:
           name: liquid-android-apks-${{ github.sha }}
           path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/androidTest/debug/*.apk
+            app/build/outputs/apk/full/debug/*.apk
+            app/build/outputs/apk/androidTest/full/debug/*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -59,8 +59,7 @@ jobs:
       - name: Run unit tests
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew --build-cache --no-daemon :app:testDebugUnitTest
+        run: ./gradlew --build-cache --no-daemon :app:testFullDebugUnitTest
 
   emulator:
     name: Android emulator instrumentation and launch smoke test

@@ -8,6 +8,20 @@ async function readJson(req: Request): Promise<any> {
   try { return text ? JSON.parse(text) : {}; } catch { throw new HttpError(400, "bad_json"); }
 }
 
+export async function purgeAccountData(env: Pick<Env, "DB">, userId: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM entities WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM sync_cursors WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM devices WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM passkeys WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM user_counters WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM device_codes WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM identities WHERE user_id=?").bind(userId),
+    env.DB.prepare("DELETE FROM users WHERE id=?").bind(userId),
+  ]);
+}
+
 async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const p = url.pathname;
@@ -31,15 +45,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     return json(u);
   }
   if (p === "/v1/me" && m === "DELETE") {
-    // Immediate purge of synced data and sessions; the user row is kept as a tombstone so the Google identity cannot silently re-register.
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM entities WHERE user_id=?").bind(auth.userId),
-      env.DB.prepare("DELETE FROM devices WHERE user_id=?").bind(auth.userId),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(auth.userId),
-      env.DB.prepare("DELETE FROM sync_cursors WHERE user_id=?").bind(auth.userId),
-      env.DB.prepare("UPDATE users SET deleted_at=?, display_name=NULL WHERE id=?").bind(Date.now(), auth.userId),
-      env.DB.prepare("UPDATE identities SET email=NULL WHERE user_id=?").bind(auth.userId),
-    ]);
+    // Purge account-linked data, credentials and identifiers. A later Google sign-in creates a new account.
+    await purgeAccountData(env, auth.userId);
     return json({ ok: true });
   }
   if (p === "/v1/devices" && m === "GET") {

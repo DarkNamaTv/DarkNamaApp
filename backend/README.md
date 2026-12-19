@@ -1,9 +1,9 @@
-# DarkNama platform backend
+# Liquid account and synchronization backend
 
 One Cloudflare Worker plus one D1 database. Live at `https://api.magickamy.ir`.
 
-- Worker: `darknama-platform` (cron `17 3 * * *` removes expired sessions and pairing codes; sync tombstones are retained for offline devices)
-- D1: `darknama-platform` (base schema in `migrations/0001_init.sql`, incremental changes in `migrations/`)
+- Worker: `darknama-platform` (legacy deployment identifier; keep unchanged to preserve the live API) (cron `17 3 * * *` removes expired sessions and pairing codes; sync tombstones are retained for offline devices)
+- D1: `darknama-platform` (legacy database identifier; keep unchanged to preserve existing data) (base schema in `migrations/0001_init.sql`, incremental changes in `migrations/`)
 - Secrets/vars: `JWT_PRIVATE_JWK` (ES256 signing key, secret), `GOOGLE_CLIENT_IDS` (comma-separated OAuth client ids accepted as the Google ID token audience; must be set before Google sign-in works)
 
 Endpoints: `GET /health`, `GET /v1/meta/config`, `POST /v1/auth/google`, `POST /v1/auth/refresh`, `POST /v1/auth/logout`,

@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  build-play-aab:
+  build-play:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -60,19 +60,30 @@ jobs:
             printf 'storeFile=keystore.jks\n'
           } > key.properties
 
-      - name: Build signed Play AAB
+      - name: Build signed Play AAB and installable APK
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew :app:bundlePlayRelease --stacktrace -x lint -PappVersionName="$APP_VERSION_NAME"
+        run: ./gradlew :app:bundlePlayRelease :app:assemblePlayRelease --stacktrace -x lint -PappVersionName="$APP_VERSION_NAME"
 
-      - name: Verify AAB output
-        run: test -s app/build/outputs/bundle/playRelease/app-play-release.aab
+      - name: Verify outputs
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/bundle/playRelease/app-play-release.aab
+          test -s app/build/outputs/apk/play/release/app-play-release.apk
 
-      - name: Upload private Actions artifact
+      - name: Upload private AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: liquid-google-play-${{ github.event.inputs.version_name || '5.1.1' }}-${{ github.sha }}
+          name: liquid-google-play-aab-${{ github.event.inputs.version_name || '5.1.1' }}-${{ github.sha }}
           path: app/build/outputs/bundle/playRelease/app-play-release.aab
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload private installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquid-google-play-apk-${{ github.event.inputs.version_name || '5.1.1' }}-${{ github.sha }}
+          path: app/build/outputs/apk/play/release/app-play-release.apk
           if-no-files-found: error
           retention-days: 7

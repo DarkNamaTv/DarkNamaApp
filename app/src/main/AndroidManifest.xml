@@ -61,6 +61,11 @@
             android:value="subject_segment" />
 
         
+        <activity
+            android:name=".auth.GoogleAuthorizationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
+
         <!-- Main activity for mobile/tablet and TV -->
         <activity
             android:name=".MainActivity"
