@@ -7,9 +7,6 @@ on:
         description: "Google Play version name"
         required: true
         default: "5.1.1"
-  push:
-    branches:
-      - production/play-aab-release
 
 permissions:
   contents: read
