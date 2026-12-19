@@ -1,384 +1,202 @@
-# Liquid - Movie & TV Series Streaming Application
+# Liquid
 
 <p align="center">
-  <img src="liquid-banner.svg" alt="Liquid" width="99%"/>
+  <img src="liquid-banner.svg" alt="Liquid banner" width="100%" />
 </p>
 
-<div align="center">
+<p align="center">
+  <strong>A unified media and entertainment hub for Android.</strong><br/>
+  Movies, series, live TV, music, podcasts, YouTube discovery, and a deeply customizable interface — built for phones, tablets, and Android TV.
+</p>
 
-  <!-- Downloads -->
-  <img src="https://img.shields.io/github/downloads/Magickamy/Liquid/total?label=Downloads&style=for-the-badge" alt="Downloads Badge">
-
-  <!-- Main language -->
-  <img src="https://img.shields.io/github/languages/top/Magickamy/Liquid?color=blue&label=Kotlin&style=for-the-badge" alt="Language">
-
-  <!-- License -->
-  <img src="https://img.shields.io/github/license/Magickamy/Liquid?style=for-the-badge" alt="License">
-
-  <!-- Stars -->
-  <img src="https://img.shields.io/github/stars/Magickamy/Liquid?style=for-the-badge" alt="Stars">
-
-  <!-- Issues -->
-  <img src="https://img.shields.io/github/issues/Magickamy/Liquid?style=for-the-badge" alt="Issues">
-
-  <!-- Build Status -->
-  <img src="https://img.shields.io/github/actions/workflow/status/Magickamy/Liquid/build-appshare.yml?label=Build&style=for-the-badge" alt="Build Status">
-
-  <!-- Min Android Version -->
-  <img src="https://img.shields.io/badge/Android-8.0%2B-green?style=for-the-badge&logo=android" alt="Min Android">
-
-  <!-- UI Toolkit -->
-  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-purple?style=for-the-badge" alt="Jetpack Compose">
-
-</div>
+<p align="center">
+  <img src="https://img.shields.io/github/downloads/Magickamy/Liquid/total?style=for-the-badge&label=Downloads" alt="Downloads"/>
+  <img src="https://img.shields.io/github/languages/top/Magickamy/Liquid?style=for-the-badge&label=Kotlin" alt="Kotlin"/>
+  <img src="https://img.shields.io/github/license/Magickamy/Liquid?style=for-the-badge" alt="License"/>
+  <img src="https://img.shields.io/github/stars/Magickamy/Liquid?style=for-the-badge" alt="Stars"/>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+"/>
+  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=for-the-badge" alt="Jetpack Compose"/>
+</p>
 
 ---
 
-Liquid is a modern Android streaming application built with Jetpack Compose and Kotlin. The app provides a sleek user interface for browsing movies and TV series, playing videos, and customizing the viewing experience. With a focus on user experience and performance, Liquid delivers high-quality streaming content in an intuitive and visually appealing interface.
+## Overview
 
-## 📦 Download Latest Liquid APKs
+Liquid brings different forms of media into one adaptive Android experience. The **Full edition** combines online movie and series discovery, IPTV, local music, podcasts and audiobooks, and YouTube feed integration. It also includes account-based cloud synchronization and the Liqueed visual system.
 
-<div align="center">
+The interface adapts to touch devices and Android TV, with layouts and navigation designed for both touch input and remote control.
 
-[![Download](https://img.shields.io/badge/⬇️%20Download-APK-purple?style=for-the-badge&logo=android)](https://github.com/Magickamy/Liquid/releases/latest)
+> This repository's Full edition is the feature-complete distribution. A separate Google Play build uses a reduced feature set to meet that distribution's requirements; the two variants are built independently.
 
-</div>
+## Features
 
-## 🚀 Key Features
+### Movies and TV series
+- Browse movie and series catalogs with artwork and detailed metadata.
+- Search for titles and explore genres, ratings, descriptions, seasons, and episodes.
+- Open available playback sources and choose between supported links and quality options.
+- Keep favorites, organize them into groups, and track watched episodes and playback progress.
 
-### 🎬 Content Discovery
-- **Browse Movies & Series**: Attractive grid layout for discovering content
-- **Powerful Search**: Search across both movies and TV series with real-time results
-- **Detailed Information**: Comprehensive details for each movie and series including ratings, genres, and descriptions
+### IPTV and live channels
+- Browse live TV playlists, including Persian-language, country-based, and category-based channel collections.
+- Navigate channel lists and launch available streams through the media playback experience.
+- Playlist data is provided by public IPTV sources; channel availability depends on the source and region.
 
-### ▶️ Media Playback
-- **Custom Video Player**: Built with ExoPlayer for smooth video playback
-- **Multiple Quality Options**: Choose from various quality options for playback and download
-- **Download Options**: Multiple download methods including browser, ADM, and VLC
-- **Fullscreen Experience**: Optimized landscape mode for immersive viewing
+### Music player
+- Scan and play audio files stored on the device.
+- Browse local audio and manage the playback queue.
+- Use playback controls including seek, shuffle, repeat, previous, and next.
+- View track artwork and playback information.
 
-### ❤️ Favorites Management
-- **Save Content**: Add movies and series to your favorites list
-- **Quick Access**: Easily access your saved content from the Favorites screen
-- **Organize**: Remove items from favorites with individual delete options
-- **Bulk Actions**: Clear all favorites with a single action
+### Podcasts and audiobooks
+- Discover podcasts and search the podcast catalog.
+- Subscribe to RSS feeds and refresh episode lists.
+- Browse shows and episodes, then play audio in the integrated player.
+- Import and manage audiobook feeds, including supported public-domain audiobook sources.
+- Keep podcast subscriptions and episode data in the app's local library.
 
-### 🎨 Personalization
-- **Theme Customization**: Light, dark, and system themes with color options
-- **Subtitle Settings**: Customize subtitle appearance (background, text color, border, size)
-- **Responsive UI**: Material Design 3 interface that adapts to all screen sizes
+### YouTube integration
+- Optionally connect a Google account with read-only YouTube access.
+- Browse regional popular videos and recent uploads from subscribed channels.
+- Open videos in YouTube or, where supported and installed, SmartTube on the Full edition.
+- YouTube feed access is optional and can be disconnected from the app.
 
-### 📱 User Experience
-- **Intuitive Navigation**: Bottom navigation for mobile/tablet and sidebar navigation for TV
-- **Error Handling**: Retry mechanisms for failed requests
-- **Loading States**: Shimmer loading animations for smooth user experience
-- **Season & Episode Management**: Easy navigation through TV series seasons and episodes
+### Cloud sync and account
+- Sign in to an app account and synchronize supported app data across devices.
+- Sync favorites and favorite groups, watched-episode state, playback progress, and supported preferences.
+- Background synchronization retries when network access is available.
+- Account data is scoped to the signed-in account; local media files and downloaded audio are not uploaded as part of media synchronization.
 
-### 📺 Android TV Support
-- **Optimized Layout**: Sidebar navigation for better TV experience
-- **Full Screen Support**: Content fills the entire TV screen
-- **Remote Control Navigation**: D-pad optimized navigation
-- **Cross-Platform Compatibility**: Works on mobile, tablet, and TV with adaptive UI
+### Liqueed visual system
+- A configurable liquid-glass interface with backdrop blur and edge refraction where the device supports them.
+- Live preview and adjustable visual parameters.
+- Presets for different glass appearances.
+- Consistent styling across surfaces and controls, with app-wide settings.
 
-## 🛠️ Tech Stack
+### Personalization and home experience
+- Light, dark, and system appearance options.
+- Custom accent colors, fonts, and subtitle appearance.
+- Video-player preferences and adaptive layouts.
+- Home-screen configuration and supported information widgets.
+- Favorites, playback, and settings sections designed to remain usable on large screens.
 
-- **Kotlin** - Primary programming language
-- **Jetpack Compose** - Modern toolkit for building native UI
-- **ExoPlayer** - Media playback library
-- **Kotlin Serialization** - JSON serialization
-- **Coil** - Image loading library
-- **Material Design 3** - UI components and design system
-- **Navigation Component** - For seamless screen transitions
-- **ViewModel & LiveData** - For state management
-- **Coroutines** - For asynchronous operations
-- **OkHttp** - For network requests
-- **Leanback** - Android TV support library
+### Android TV and large screens
+- TV-oriented navigation and layouts.
+- D-pad and remote-control focus handling.
+- Adaptive interfaces for phones, tablets, and televisions.
+- Landscape playback experience.
 
-## 🏗️ Architecture
+## Screenshots
 
-The app follows a clean architecture pattern with the following components:
+<p align="center">
+  <img src="Player.jpg" alt="Liquid media player" width="48%"/>
+  <img src="Podcast.jpg" alt="Liquid podcasts" width="48%"/>
+</p>
 
-- **UI Layer** - Jetpack Compose screens and components
-- **Data Layer** - Models and repositories for data management
-- **Domain Layer** - Business logic and use cases
-- **Utils** - Helper classes and extensions
-- **Navigation** - Single-activity architecture with Compose Navigation
-- **State Management** - ViewModel for UI state handling
+## Download
 
-## 📱 Supported Android Versions
+Download the latest **Full edition** APK from GitHub Releases:
 
-Liquid supports Android 8.0 (API level 24) and higher. The app is optimized for:
+<p align="center">
+  <a href="https://github.com/Magickamy/Liquid/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Full%20Edition%20APK-7C4DFF?style=for-the-badge&logo=android&logoColor=white" alt="Download Full edition"/>
+  </a>
+</p>
 
-- **Android 8.0 - 16** (API levels 24-36)
-- **Android TV** devices
-- **Tablets** and large-screen devices
+The Full edition is distributed separately from the Google Play variant. Check each release's notes for version-specific changes and compatibility information.
 
-### Compatibility Notes
+## Requirements
 
-- **Android 7.0 and earlier**: Not supported due to Jetpack Compose limitations
-- **Android 8.0+**: Full feature support with optimal performance
-- **Android TV**: Specialized UI with remote control navigation
+- Android 8.0 (API 24) or later.
+- Phone, tablet, or Android TV device.
+- Network connection for online catalogs, IPTV streams, podcast discovery, YouTube, and cloud synchronization.
+- Google sign-in and YouTube permissions are optional; features that require them remain unavailable until connected.
 
-## Getting Started
+## Build from source
 
 ### Prerequisites
+- Android Studio with a compatible Android Gradle Plugin toolchain.
+- JDK 11 or the JDK version required by the project's Gradle configuration.
+- Android SDK 36.
 
-- Android Studio Ladybug or later
-- Android SDK API 36 (Android 16)
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Magickamy/Liquid.git
-   ```
-
-2. Open the project in Android Studio
-
-3. Build and run the project
-
-### Building
-
-To build the debug APK:
+### Clone
 ```bash
-./gradlew assembleDebug
+git clone https://github.com/Magickamy/Liquid.git
+cd Liquid
 ```
 
-To build the release APK:
+Open the project in Android Studio and allow Gradle sync to finish.
+
+### Build the Full edition
+
+Debug APK:
 ```bash
-./gradlew assembleRelease
+./gradlew assembleFullDebug
 ```
 
-### Fixing Gradle Wrapper Issues
-
-If you encounter Gradle wrapper validation errors (especially in CI/CD environments), you can fix them using the provided scripts:
-
-On Unix/Linux/macOS:
+Release APK:
 ```bash
-./scripts/fix-gradle-wrapper.sh
+./gradlew assembleFullRelease
 ```
 
-On Windows:
-```cmd
-scripts\fix-gradle-wrapper.bat
-```
+### Build the Google Play variant
 
-You can also verify the integrity of the Gradle wrapper:
+The Play variant is a separate, reduced distribution and is not the feature-complete edition described above.
 
-On Unix/Linux/macOS:
+Android App Bundle:
 ```bash
-./scripts/verify-gradle-wrapper.sh
+./gradlew bundlePlayRelease
 ```
 
-On Windows:
-```cmd
-scripts\verify-gradle-wrapper.bat
-```
+A signed release build requires the release-signing configuration used by the project. Do not commit keystores, passwords, OAuth secrets, or other credentials to the repository.
 
-These scripts will regenerate the Gradle wrapper checksums which are required for validation.
+## Technology
 
-## Project Structure
+- **Kotlin** — application language.
+- **Jetpack Compose** — declarative UI.
+- **AndroidX Media3 / ExoPlayer** — media playback.
+- **Room** — structured local data storage.
+- **WorkManager** — background synchronization and scheduled work.
+- **Kotlin Coroutines and Flow** — asynchronous work and reactive state.
+- **OkHttp** — network communication.
+- **Coil** — image loading.
+- **Cloudflare Workers and D1** — account and synchronization backend.
+- **YouTube Data API** — optional read-only YouTube feed integration.
 
-```
-app/
-├── src/
-│   ├── main/
-│   │   ├── java/com/magickamy/liquid/
-│   │   │   ├── components/           # Reusable UI components
-│   │   │   ├── data/                 # Data layer
-│   │   │   │   ├── model/            # Data models (Movie, Series, etc.)
-│   │   │   │   └── repository/       # Data repositories
-│   │   │   ├── navigation/           # Navigation graph and components
-│   │   │   ├── screens/              # Compose screens
-│   │   │   ├── ui/                   # UI components and theme
-│   │   │   │   ├── movies/           # Movie-specific UI components
-│   │   │   │   ├── search/           # Search-specific UI components
-│   │   │   │   ├── series/           # Series-specific UI components
-│   │   │   │   └── theme/            # Theme definitions and management
-│   │   │   ├── utils/                # Utility classes
-│   │   │   ├── MainActivity.kt       # Main application activity
-│   │   │   └── VideoPlayerActivity.kt # Video player activity
-│   │   └── res/                      # Resources
-│   │       ├── drawable/             # Drawable resources
-│   │       ├── values/               # Default resources
-│   │       ├── values-television/    # TV-specific resources
-│   │       └── ...                   # Other resources
-│   └── test/                         # Unit tests
-├── build.gradle.kts                  # App build configuration
-└── ...
-```
+## Architecture
 
-## Key Components
+The project is organized around feature and data boundaries:
 
-### Video Player
+- `app/src/main` — Android application source.
+- `feature/podcasts` — podcast and audiobook data, RSS parsing, and local persistence.
+- `core/sync` — account-scoped synchronization engine and conflict reconciliation.
+- `data` — application models, repositories, and settings persistence.
+- `screens` and `ui` — Compose screens, components, and visual system.
+- `backend` — account and synchronization service.
+- `.github/workflows` — build, validation, and distribution automation.
 
-The app features a custom video player built with ExoPlayer that supports:
+## Contributing
 
-- Play/Pause controls
-- Progress seeking
-- Subtitle customization
-- Fullscreen landscape mode
+Contributions, bug reports, and focused feature proposals are welcome.
 
-### Settings
+1. Fork the repository.
+2. Create a branch for your change.
+3. Keep changes scoped and include tests where practical.
+4. Open a pull request describing the behavior changed and how it was verified.
 
-Users can customize their experience through the settings screen:
+Please do not include private credentials, signing files, personal account data, or copyrighted media in contributions.
 
-- Theme mode (Light/Dark/System)
-- Primary and secondary color selection
-- Subtitle settings (colors and text size)
+## Privacy and permissions
 
-## 📱 App Screens
+Liquid uses permissions and connected services only for the features that need them. Examples include media access for local audio playback, network access for online content and synchronization, and optional Google authorization for YouTube features. Review the in-app privacy information and the project's published privacy policy before connecting an account.
 
-### 🎬 Movies Screen
-- Browse latest movies in an attractive grid layout
-- Pull-to-refresh functionality
-- Infinite scrolling for loading more content
-- Error handling with retry option
-- Shimmer loading animations
+## License
 
-### 📺 Series Screen
-- Browse TV series with comprehensive information
-- Season and episode organization
-- Pull-to-refresh and infinite scrolling
-- Error handling with retry option
+This project is distributed under the [MIT License](LICENSE).
 
-### ❤️ Favorites Screen
-- View all saved movies and series in one place
-- Individual item deletion
-- Bulk deletion of all favorites
-- Direct navigation to content details
-- Visual indicators for content type and ratings
+## Acknowledgements
 
-### 🔍 Search Screen
-- Real-time search across movies and series
-- Instant results as you type
-- Error handling with retry button
-- Clear search functionality
-
-### 📄 Single Movie Screen
-- Detailed movie information
-- Multiple quality options for playback
-- Download options (Browser, ADM, VLC)
-- Custom video player integration
-- Add/remove from favorites
-
-### 📺 Single Series Screen
-- Comprehensive series details
-- Season navigation and episode listing
-- Multiple quality options per episode
-- Download options for each episode
-- Error handling with retry functionality
-- Add/remove from favorites
-
-### ⚙️ Settings Screen
-- Theme customization (Light/Dark/System)
-- Primary and secondary color selection
-- Subtitle settings (colors and text size)
-- Reset to default options
-
-### 🏠 Navigation
-The app uses adaptive navigation:
-- **Mobile/Tablet**: Bottom navigation bar for switching between screens
-- **TV**: Sidebar navigation for better remote control experience
-
-## 📺 Android TV Remote Control Guide
-
-### Navigation Controls
-- **D-Pad (Arrow Keys)**: Navigate between UI elements, scroll through lists, and move focus
-- **Select (OK) Button**: Confirm selections, open items, play/pause media
-- **Back Button**: Navigate to previous screen or exit the app
-- **Home Button**: Return to the main launcher
-
-### Sidebar Navigation (TV Only)
-- Use the **Up/Down** arrow keys to navigate between menu items in the sidebar
-- Press **Select (OK)** to open the selected section (Movies, Series, Search, Settings)
-
-### Content Browsing
-- Use **Left/Right** arrow keys to navigate between items in a row
-- Use **Up/Down** arrow keys to move between rows
-- Press **Select (OK)** to open details for a selected movie or series
-
-### Media Playback Controls
-- **Play/Pause**: Press the **Select (OK)** button or **Play/Pause** button when focused on the player
-- **Seek Forward/Backward**: Use the **Left/Right** arrow keys to skip 10 seconds
-- **Volume Control**: Use the **Up/Down** arrow keys on the directional pad or volume buttons on the remote
-- **Exit Fullscreen**: Press the **Back** button to exit fullscreen mode and return to the content details
-
-### Video Player Remote Controls (TV)
-When watching videos on Android TV, you can control playback using your remote control:
-
-- **Play/Pause**: Press the **Select (OK)** button or **Play/Pause** media button
-- **Fast Forward**: Press the **Right Arrow** key to skip forward 10 seconds
-- **Rewind**: Press the **Left Arrow** key to skip backward 10 seconds
-- **Exit Player**: Press the **Back** button to exit the video player and return to the content details
-
-### Search Functionality (TV)
-- Navigate to the Search section using the sidebar
-- The on-screen keyboard can be controlled with the D-pad
-- **Up/Down/Left/Right**: Move between keyboard keys
-- **Select (OK)**: Press the selected key
-- **Backspace**: Press the back button to delete characters
-
-### Settings Navigation (TV)
-- In the Settings screen, use **Up/Down** to navigate between cards
-- For expandable sections (Theme Settings, Video Player Settings), press **Select (OK)** to expand/collapse
-- Use **Left/Right** arrow keys on slider controls to adjust values
-- Press **Select (OK)** on radio buttons and color options to select them
-- For dialog-based options (Reset to Defaults, Check for Updates), press **Select (OK)** to open the dialog
-- All settings options can be controlled using either the D-pad or mouse pad
-- **Navigation Chain**: The focus moves in a logical order between settings cards:
-  - Theme Settings → Video Player Settings → About → Check for Updates → Reset to Defaults
-
-### Favorites Management (TV)
-- Access the Favorites screen through the Settings menu
-- Navigate through saved items using the D-pad
-- Press **Select (OK)** to open a saved item
-- Use the context menu to remove individual items or clear all favorites
-
-### General Tips for TV Navigation
-1. **Focus Highlighting**: The currently selected item is highlighted with a border or background color
-2. **Smooth Scrolling**: Content lists support smooth scrolling with the D-pad
-3. **Quick Access**: The sidebar is always accessible for quick navigation between main sections
-4. **Exit App**: Press the **Back** button repeatedly until you exit the app
-
-
-<div align="center">
-
-<p align="center">
-  <img src="liquid-banner2.svg" alt="Liquid" width="100%"/>
-</p>
----
-
-### 📊 Downloads History
-
-![GitHub all releases](https://img.shields.io/github/downloads/Magickamy/Liquid/total?style=for-the-badge&label=Total%20Downloads)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/Magickamy/Liquid/latest/total?style=for-the-badge&label=Latest%20Release)
-
-</div>
-
-## 🤝 Contributing
-
-We welcome contributions to Liquid! Here's how you can help:
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a pull request
-
-Please ensure your code follows the existing style and includes appropriate tests.
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [ExoPlayer](https://exoplayer.dev/) for media playback
-- [Coil](https://coil-kt.github.io/coil/) for image loading
-- [Material Design](https://m3.material.io/) for UI components
-- [Leanback](https://developer.android.com/training/tv/start/start) for TV support
-
-## 📞 Contact
-
-For support or inquiries, please open an issue on GitHub.
+- [AndroidX Media3](https://developer.android.com/media/media3)
+- [Jetpack Compose](https://developer.android.com/compose)
+- [Coil](https://coil-kt.github.io/coil/)
+- [iptv-org](https://github.com/iptv-org/iptv) for public IPTV playlist data
+- [Apple Podcasts Search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/) for podcast discovery metadata
