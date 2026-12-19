@@ -76,7 +76,6 @@ import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import com.magickamy.liquid.navigation.AppNavigation
 import com.magickamy.liquid.navigation.AppScreens
 import com.magickamy.liquid.navigation.BottomNavigationBar
-import com.magickamy.liquid.navigation.MiniAudioCapsule
 import com.magickamy.liquid.navigation.SidebarNavigation
 import com.magickamy.liquid.ui.theme.DarkNamaTheme
 import com.magickamy.liquid.ui.theme.LocalVisualStyle
@@ -372,11 +371,6 @@ fun MainScreen(
             Box(modifier = Modifier.padding(innerPadding)) {
                 // Pass theme settings and font settings callback to navigation
                 AppNavigation(navController, onThemeSettingsChanged, onFontSettingsChanged)
-                if (configuration.screenWidthDp >= 560) {
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
-                        MiniAudioCapsule(navController)
-                    }
-                }
             }
         }
     }

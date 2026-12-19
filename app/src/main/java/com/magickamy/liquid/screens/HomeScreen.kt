@@ -48,7 +48,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.RepeatMode
@@ -83,7 +85,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,6 +142,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val context = LocalContext.current
     val audioPlayer: AudioPlayerViewModel = viewModel()
     val audioState by audioPlayer.state.collectAsState()
+    var bannerHeight by remember { mutableStateOf(190.dp) }
+    val density = LocalDensity.current
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
@@ -189,9 +195,17 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                     if ((isTv || landscape) && audioState.isPlaying && !audioState.artworkUri.isNullOrBlank()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            AudioArtworkGlowPanel(audioState.artworkUri!!,
-                                modifier = Modifier.width(if (isTv) 250.dp else 190.dp))
-                            Box(Modifier.weight(1f)) {
+                            AudioArtworkGlowPanel(
+                                artworkUri = audioState.artworkUri!!,
+                                isPlaying = audioState.isPlaying,
+                                onToggle = audioPlayer::togglePlayPause,
+                                onOpen = { navController.navigate(AppScreens.AudioPlayer.route) },
+                                modifier = Modifier.width(bannerHeight),
+                            )
+                            Box(Modifier.weight(1f).onSizeChanged { size ->
+                                val measuredHeight = with(density) { size.height.toDp() }
+                                if (measuredHeight != bannerHeight) bannerHeight = measuredHeight
+                            }) {
                                 HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
                             }
                         }
@@ -790,7 +804,13 @@ private fun LibraryTile(app: LauncherApp, modifier: Modifier, onClick: () -> Uni
 
 
 @Composable
-private fun AudioArtworkGlowPanel(artworkUri: String, modifier: Modifier = Modifier) {
+private fun AudioArtworkGlowPanel(
+    artworkUri: String,
+    isPlaying: Boolean,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val transition = rememberInfiniteTransition(label = "audio-art-glow")
     val pulse by transition.animateFloat(
         initialValue = 0.18f,
@@ -798,24 +818,46 @@ private fun AudioArtworkGlowPanel(artworkUri: String, modifier: Modifier = Modif
         animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
         label = "audio-art-glow-pulse",
     )
-    Box(
-        modifier = modifier.aspectRatio(1f).clip(RoundedCornerShape(30.dp)),
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AsyncImage(model = artworkUri, contentDescription = null,
-            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(
-            Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent, Color.Black.copy(alpha = 0.72f)))
-        ))
-        Box(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
-        ))
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension * 0.34f
-            val glow = 0.12f + pulse * 0.24f
-            drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, 0f))
-            drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, 0f))
-            drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, size.height))
-            drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, size.height))
+        Box(
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+                .clip(RoundedCornerShape(30.dp))
+                .tvFocusItem("home-audio-artwork")
+                .clickable(onClick = onOpen),
+        ) {
+            AsyncImage(model = artworkUri, contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent, Color.Black.copy(alpha = 0.72f)))
+            ))
+            Box(Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
+            ))
+            Canvas(Modifier.fillMaxSize()) {
+                val radius = size.minDimension * 0.34f
+                val glow = 0.12f + pulse * 0.24f
+                drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, 0f))
+                drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, 0f))
+                drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, size.height))
+                drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, size.height))
+            }
+        }
+        IconButton(
+            onClick = onToggle,
+            modifier = Modifier.size(42.dp).clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.14f))
+                .tvFocusItem("home-audio-play-pause"),
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = stringResource(if (isPlaying) R.string.audio_pause else R.string.audio_play),
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
