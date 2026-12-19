@@ -558,4 +558,8 @@
     <string name="podcast_category_health">سلامت</string>
     <string name="podcast_category_business">کسب‌وکار</string>
     <string name="wallpaper_dim">تیره‌کردن تصویر پس‌زمینه</string>
+    <string name="orientation_title">جهت نمایش برنامه</string>
+    <string name="orientation_auto">خودکار (مطابق چرخش دستگاه)</string>
+    <string name="orientation_portrait">عمودی</string>
+    <string name="orientation_landscape">افقی</string>
 </resources>

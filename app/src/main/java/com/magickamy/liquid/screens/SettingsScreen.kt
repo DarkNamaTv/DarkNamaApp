@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.TextFields
 import com.magickamy.liquid.ui.theme.GlassAlertDialog as AlertDialog
@@ -41,6 +43,7 @@ import androidx.compose.material3.Icon
 import com.magickamy.liquid.ui.theme.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,6 +92,7 @@ import com.magickamy.liquid.ui.theme.VisualStyle
 import com.magickamy.liquid.utils.DeviceUtils
 import com.magickamy.liquid.utils.LanguageUtils
 import com.magickamy.liquid.utils.StorageUtils
+import com.magickamy.liquid.utils.OrientationSettings
 
 /**
  * Settings hub.
@@ -126,6 +130,7 @@ fun SettingsScreen(
     val fontSettings = remember(refreshKey) { StorageUtils.loadFontSettings(context) }
 
     var showResetDialog by remember { mutableStateOf(false) }
+    var showOrientationDialog by remember { mutableStateOf(false) }
     var showWeatherCity by remember { mutableStateOf(false) }
     var showBannerSource by remember { mutableStateOf(false) }
     var showHomeApp by remember { mutableStateOf(false) }
@@ -141,6 +146,7 @@ fun SettingsScreen(
 
         StorageUtils.saveSubtitleSettings(context, SubtitleSettings.getDefaultSettings(context))
         StorageUtils.saveVideoPlayerSettings(context, VideoPlayerSettings.DEFAULT)
+        OrientationSettings.setMode(context, OrientationSettings.Mode.PORTRAIT)
         serverViewModel.reset()
         updates.setAutomaticChecks(true)
 
@@ -259,6 +265,24 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        // ---------- Mobile orientation ---------- 
+        if (!DeviceUtils.isTv(context)) item(key = "settings-orientation") {
+            val orientationMode = OrientationSettings.mode(context)
+            val orientationSummary = stringResource(when (orientationMode) {
+                OrientationSettings.Mode.AUTO -> R.string.orientation_auto
+                OrientationSettings.Mode.PORTRAIT -> R.string.orientation_portrait
+                OrientationSettings.Mode.LANDSCAPE -> R.string.orientation_landscape
+            })
+            SettingsNavigationCard(
+                icon = Icons.Default.ScreenRotation,
+                title = stringResource(R.string.orientation_title),
+                summary = orientationSummary,
+                onClick = { showOrientationDialog = true },
+                modifier = Modifier.tvFocusItem("settings-orientation")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         // ---------- Theme settings -> own page ----------
@@ -489,6 +513,45 @@ fun SettingsScreen(
     }
 
     // ---------- Dialogs ----------
+    if (showOrientationDialog) {
+        val currentMode = OrientationSettings.mode(context)
+        AlertDialog(
+            onDismissRequest = { showOrientationDialog = false },
+            title = { Text(stringResource(R.string.orientation_title)) },
+            text = {
+                Column {
+                    listOf(
+                        OrientationSettings.Mode.AUTO to R.string.orientation_auto,
+                        OrientationSettings.Mode.PORTRAIT to R.string.orientation_portrait,
+                        OrientationSettings.Mode.LANDSCAPE to R.string.orientation_landscape
+                    ).forEach { (mode, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                OrientationSettings.setMode(context, mode)
+                                refreshKey++
+                                showOrientationDialog = false
+                            }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = currentMode == mode, onClick = {
+                                OrientationSettings.setMode(context, mode)
+                                refreshKey++
+                                showOrientationDialog = false
+                            })
+                            Text(stringResource(label), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOrientationDialog = false },
+                    modifier = Modifier.tvDialogInitialFocus().tvFocusBorder(CircleShape)) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
     if (showWeatherCity) WeatherCityDialog(onDismiss = { showWeatherCity = false })
     if (showBannerSource) BannerSourceDialog(onDismiss = { showBannerSource = false })
     if (showHomeApp) HomeAppDialog(onDismiss = { showHomeApp = false })
