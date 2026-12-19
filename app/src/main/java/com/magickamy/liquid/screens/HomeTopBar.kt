@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -183,6 +184,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                     }
                     Spacer(Modifier.width(16.dp))
                     WeatherChip()
+                    Spacer(Modifier.width(12.dp))
                     Spacer(Modifier.weight(1f))
                     Box {
                         ShortcutCapsule(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -243,6 +245,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                         WeatherChip(compact = true)
                     }
                 }
+                Spacer(Modifier.width(12.dp))
                 Spacer(Modifier.weight(1f))
                 val gemini = stringResource(R.string.gemini)
                 val notifications = stringResource(R.string.notifications_title)
@@ -346,7 +349,7 @@ private fun MinimalIconButton(
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { onFocus(focused) }
     Box(
-        modifier = Modifier.tvFocusItem(focusKey).size(40.dp)
+        modifier = Modifier.tvFocusItem(focusKey).requiredSize(40.dp)
             .goldFocus(focused, CircleShape)
             .clip(CircleShape)
             .then(if (focused && LocalVisualStyle.current == VisualStyle.LIQUID_GLASS)
@@ -356,8 +359,11 @@ private fun MinimalIconButton(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White.copy(alpha = if (focused) 1f else 0.85f),
-            modifier = Modifier.size(22.dp))
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label,
+                tint = Color.White.copy(alpha = if (focused) 1f else 0.85f),
+                modifier = Modifier.size(20.dp))
+        }
         if (badge) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp).size(9.dp)
                 .clip(CircleShape).background(Color(0xFFFF5A36)))
