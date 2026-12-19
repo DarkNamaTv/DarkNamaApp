@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,12 +99,66 @@ fun AudioPlayerScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (state.currentMediaId != null) {
+        val landscapeLayout = maxWidth > maxHeight
+        if (state.currentMediaId == null) {
+            Box(
+                Modifier.fillMaxSize().padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyPlayerCard(state.connected, state.error, onBack)
+            }
+        } else if (landscapeLayout) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PlayerInfoPanel(
+                        state = state,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 960.dp).aspectRatio(16f / 9f),
+                        onAddToQueue = viewModel::addCurrentToQueue,
+                        onToggle = viewModel::togglePlayPause,
+                        onPrevious = viewModel::skipPrevious,
+                        onNext = viewModel::skipNext,
+                        onSeek = viewModel::seekTo,
+                        onShuffle = viewModel::toggleShuffle,
+                        onRepeat = viewModel::cycleRepeat,
+                    )
+                    val upNext = state.queue.filterNot { it.track.mediaId == state.currentMediaId }
+                    if (upNext.isNotEmpty()) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                        ) {
+                            items(upNext, key = { it.queueId }) { entry ->
+                                BoxWithConstraints {
+                                    QueueCard(
+                                        entry = entry,
+                                        modifier = Modifier.size(minOf(104.dp, maxHeight)),
+                                        onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
+                                        onRemove = { viewModel.removeQueueItem(entry.queueId) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                PlayerArtwork(
+                    state = state,
+                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 PlayerArtwork(
                     state = state,
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().weight(1f),
@@ -118,8 +173,6 @@ fun AudioPlayerScreen(
                     onShuffle = viewModel::toggleShuffle,
                     onRepeat = viewModel::cycleRepeat,
                 )
-            } else {
-                EmptyPlayerCard(state.connected, state.error, onBack)
             }
         }
     }
@@ -154,6 +207,7 @@ private fun PlayerArtwork(
 @Composable
 private fun PlayerInfoPanel(
     state: AudioPlayerUiState,
+    modifier: Modifier = Modifier,
     onAddToQueue: () -> Unit,
     onToggle: () -> Unit,
     onPrevious: () -> Unit,
@@ -164,7 +218,7 @@ private fun PlayerInfoPanel(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     Column(
-        modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+        modifier = modifier.widthIn(max = 960.dp).fillMaxWidth()
             .liqueedSurface(RoundedCornerShape(34.dp), Liqueed.Frosted)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -295,24 +349,44 @@ private fun EmptyPlayerCard(connected: Boolean, error: String?, onBack: () -> Un
 }
 
 @Composable
-private fun QueueCard(entry: AudioQueueEntry, selected: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
-    Column(
-        modifier = Modifier.width(150.dp)
-            .liqueedSurface(RoundedCornerShape(20.dp), if (selected) Liqueed.Frosted else Liqueed.Card)
-            .clickable(onClick = onClick).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onClick: () -> Unit, onRemove: () -> Unit) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF202329))
+            .clickable(onClick = onClick),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(model = entry.track.artworkUri, contentDescription = null,
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-            }
+        AsyncImage(
+            model = entry.track.artworkUri,
+            contentDescription = entry.track.title,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.78f),
+                )
+            )
+        )
+        Text(
+            entry.track.title,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(
+            onClick = onRemove,
+            modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
+                .background(Color.Black.copy(alpha = 0.48f), CircleShape),
+        ) {
+            Icon(Icons.Default.Delete, contentDescription = "Remove from queue",
+                modifier = Modifier.size(15.dp), tint = Color.White)
         }
-        Text(entry.track.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(entry.track.artist.orEmpty(), style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
