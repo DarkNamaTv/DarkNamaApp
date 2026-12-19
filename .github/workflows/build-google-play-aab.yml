@@ -57,10 +57,10 @@ jobs:
           test -s app/keystore.jks
           keytool -list -keystore app/keystore.jks -storepass "$KEY_STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           {
-            printf 'storePassword=%s\\n' "$KEY_STORE_PASSWORD"
-            printf 'keyPassword=%s\\n' "$KEY_PASSWORD"
-            printf 'keyAlias=%s\\n' "$KEY_ALIAS"
-            printf 'storeFile=keystore.jks\\n'
+            printf 'storePassword=%s\n' "$KEY_STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'storeFile=keystore.jks\n'
           } > key.properties
 
       - name: Build signed Play AAB
