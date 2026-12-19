@@ -111,13 +111,13 @@ class MainActivity : ComponentActivity() {
                 .allowRgb565(true)
                 .respectCacheHeaders(false)
                 .crossfade(false)
-                .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.22).build() }
+                .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.16).build() }
                 .diskCache {
                     coil.disk.DiskCache.Builder()
                         // In files/ (not cache/) so Android never clears the saved posters and thumbnails
                         // to free space; they stay available offline.
                         .directory(java.io.File(filesDir, "image_cache"))
-                        .maxSizeBytes(512L * 1024 * 1024).build()
+                        .maxSizeBytes(256L * 1024 * 1024).build()
                 }
                 .build()
         )
@@ -158,10 +158,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MainApp() {
-    val themeManager = ThemeManager(androidx.compose.ui.platform.LocalContext.current)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val themeManager = remember(context) { ThemeManager(context) }
     var themeSettings by remember { mutableStateOf(themeManager.loadThemeSettings()) }
     val remoteThemeChanges = ThemeManager.remoteChanges
-    val context = androidx.compose.ui.platform.LocalContext.current
     var fontSettings by remember { mutableStateOf(StorageUtils.loadFontSettings(context)) }
 
     LaunchedEffect(context) {
@@ -196,6 +196,7 @@ fun MainApp() {
     
     DarkNamaTheme(themeSettings, fontSettings) {
         MainScreen(
+            themeSettings = themeSettings,
             onThemeSettingsChanged = {
                 themeSettings = it
                 themeManager.recordThemeSettings(it)
@@ -208,6 +209,7 @@ fun MainApp() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
+    themeSettings: ThemeSettings,
     onThemeSettingsChanged: (ThemeSettings) -> Unit = {},
     onFontSettingsChanged: (FontSettings) -> Unit = {}
 ) {
@@ -219,10 +221,7 @@ fun MainScreen(
             MainActivity.pendingRoute = null
         }
     }
-    val themeManager = ThemeManager(androidx.compose.ui.platform.LocalContext.current)
-    val themeSettings = themeManager.loadThemeSettings()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val fontSettings = StorageUtils.loadFontSettings(context)
     val configuration = LocalConfiguration.current
     val isTv = remember(context, configuration) { DeviceUtils.isTv(context) }
     val tvFocusRegistry = remember { TvFocusRegistry() }
@@ -418,6 +417,6 @@ fun MainScreenPreview() {
     val themeSettings = themeManager.loadThemeSettings()
     
     DarkNamaTheme(themeSettings) {
-        MainScreen()
+        MainScreen(themeSettings)
     }
 }

@@ -147,7 +147,9 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val statusTop = if (isTv) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // YouTube rows (official API via your Google account; videos play in SmartTube).
     val signedInYouTube = remember(resumes, GoogleAuth.youtubeGrantVersion) { GoogleAuth.hasYouTube(context) }
-    val recentVideos = remember(resumes, GoogleAuth.youtubeGrantVersion) { YouTubeFeed.recent(context) }
+    val recentVideos by produceState(emptyList<YouTubeVideo>(), resumes, GoogleAuth.youtubeGrantVersion) {
+        value = withContext(Dispatchers.IO) { YouTubeFeed.recent(context) }
+    }
     val suggestedVideos by produceState(emptyList<YouTubeVideo>(), resumes, signedInYouTube) {
         value = if (signedInYouTube) YouTubeFeed.trending(context) else emptyList()
     }
@@ -155,16 +157,20 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
         value = if (signedInYouTube) YouTubeFeed.subscriptions(context) else emptyList()
     }
     // SmartTube's own suggestions, read from the TV's home-screen channels.
-    val smartTubeInstalled = remember(resumes) { YouTubeFeed.smartTubePackage(context) != null }
+    val smartTubeInstalled by produceState(false, resumes) {
+        value = withContext(Dispatchers.IO) { YouTubeFeed.smartTubePackage(context) != null }
+    }
     var listingsAllowed by remember(resumes) { mutableStateOf(SmartTubeChannels.hasPermission(context)) }
     val askForListings = rememberListingsPermissionRequest { listingsAllowed = it }
     val smartTubeRows by produceState(emptyList<SmartTubeRow>(), resumes, listingsAllowed) {
-        value = SmartTubeChannels.load(context)
+        value = withContext(Dispatchers.IO) { SmartTubeChannels.load(context) }
     }
     // Unfinished titles, most recent first; reloaded after returning from the player.
-    val history = remember(resumes) {
-        StorageUtils.loadPlaybackHistory(context).filterNot { it.isFinished }
-            .sortedByDescending { it.updatedAt }.take(12)
+    val history by produceState(emptyList<PlaybackRecord>(), resumes) {
+        value = withContext(Dispatchers.IO) {
+            StorageUtils.loadPlaybackHistory(context).filterNot { it.isFinished }
+                .sortedByDescending { it.updatedAt }.take(12)
+        }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
