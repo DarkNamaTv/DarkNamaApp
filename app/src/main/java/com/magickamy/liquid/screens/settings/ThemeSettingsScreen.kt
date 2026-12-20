@@ -2,7 +2,6 @@ package com.magickamy.liquid.screens.settings
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +91,7 @@ fun ThemeSettingsScreen(
         )
     }
     val wallpaperPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
+        ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) scope.launch {
             val saved = withContext(Dispatchers.IO) { WallpaperStore.import(context, uri) }
@@ -172,8 +171,7 @@ fun ThemeSettingsScreen(
                         isSelected = false,
                         onSelect = {
                             try {
-                                wallpaperPicker.launch(PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                wallpaperPicker.launch(arrayOf("image/*"))
                             } catch (_: Exception) {
                                 Toast.makeText(context, R.string.wallpaper_failed,
                                     Toast.LENGTH_SHORT).show()
