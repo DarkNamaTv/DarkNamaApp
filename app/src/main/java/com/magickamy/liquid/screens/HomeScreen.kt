@@ -755,7 +755,7 @@ private fun AppLibraryDialog(apps: List<LauncherApp>, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(14.dp))
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (DeviceUtils.isTv(context)) 6 else 3),
+                    columns = GridCells.Fixed(5),
                     contentPadding = PaddingValues(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -790,7 +790,7 @@ private fun LibraryTile(app: LauncherApp, modifier: Modifier, onClick: () -> Uni
     }
     val shape = RoundedCornerShape(8.dp)
     Column(
-        modifier = modifier.fillMaxWidth().aspectRatio(1.15f)
+        modifier = modifier.fillMaxWidth().aspectRatio(1f)
             .goldFocus(focused, shape, scaleOnFocus = true)
             .clip(shape)
             .background(Color.White.copy(alpha = 0.10f))
