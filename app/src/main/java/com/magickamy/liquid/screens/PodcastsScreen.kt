@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,256 +94,184 @@ fun PodcastsScreen(
     val selectedShow = state.selectedShow
     var section by remember { mutableStateOf(AudioSection.PODCAST) }
     var currentFolderPath by remember { mutableStateOf("") }
+    var reverseEpisodes by remember(selectedShow?.feedKey) { mutableStateOf(false) }
 
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
     LaunchedEffect(Unit) {
-        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-            audioPlayer.scanDeviceMusic()
-        }
+        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) audioPlayer.scanDeviceMusic()
         if (state.results.isEmpty()) viewModel.loadRecommendations()
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Default.Podcasts, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(30.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.audio_subtitle), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (selectedShow == null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                LiqueedButton(
-                    onClick = { section = AudioSection.MUSIC },
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.audio_music), color = Color.White) }
-                LiqueedButton(
-                    onClick = { section = AudioSection.PODCAST },
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.audio_podcast), color = Color.White) }
-            }
-        }
-
-        if (selectedShow != null) {
+    val modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)
+    if (selectedShow != null) {
+        LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PodcastEpisodesPanel(
                 show = selectedShow,
                 episodes = state.episodes,
                 episodeStates = state.episodeStates,
                 isSubscribed = state.subscriptions.any { it.feedKey == selectedShow.feedKey },
                 loading = state.busyFeedUrl == selectedShow.feedUrl,
+                reverseOrder = reverseEpisodes,
+                onReverseOrder = { reverseEpisodes = !reverseEpisodes },
                 onBack = viewModel::closeShow,
                 onPlay = { episode, ordered -> viewModel.recordInteraction(selectedShow, "PLAY"); audioPlayer.playPodcastEpisode(episode, selectedShow, ordered) },
                 onFollow = { viewModel.follow(selectedShow) },
                 onRemove = { viewModel.unsubscribe(selectedShow.feedKey) },
                 onRefresh = { viewModel.refresh(selectedShow) },
             )
-        } else if (section == AudioSection.MUSIC) {
-            val music = audioState.library.filter { it.sourceType == "MUSIC" }
-            val folderPaths = music.map { (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') }
-                .distinct()
-            val prefix = if (currentFolderPath.isBlank()) "" else "$currentFolderPath/"
-            val childFolders = folderPaths.mapNotNull { path ->
-                if (!path.startsWith(prefix) || path == currentFolderPath) null
-                else path.removePrefix(prefix).substringBefore('/').takeIf(String::isNotBlank)
-            }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-            val folderTracks = music.filter {
-                (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') == currentFolderPath
-            }.sortedBy { it.title.lowercase() }
-            Column(Modifier.weight(1f)) {
+        }
+    } else if (section == AudioSection.MUSIC) {
+        val music = audioState.library.filter { it.sourceType == "MUSIC" }
+        val folderPaths = music.map { (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') }.distinct()
+        val prefix = if (currentFolderPath.isBlank()) "" else "$currentFolderPath/"
+        val childFolders = folderPaths.mapNotNull { path ->
+            if (!path.startsWith(prefix) || path == currentFolderPath) null
+            else path.removePrefix(prefix).substringBefore('/').takeIf(String::isNotBlank)
+        }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+        val folderTracks = music.filter { (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') == currentFolderPath }
+            .sortedBy { it.title.lowercase() }
+        LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { AudioScreenHeader() }
+            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (currentFolderPath.isNotBlank()) LiqueedButton(onClick = { currentFolderPath = currentFolderPath.substringBeforeLast('/', "") }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                    Text(if (currentFolderPath.isBlank()) "Music" else currentFolderPath, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (folderPaths.isEmpty()) item {
+                EmptyPodcastState(stringResource(R.string.audio_no_music), stringResource(R.string.audio_folder_access_hint))
+            }
+            items(childFolders, key = { "music-folder-$prefix${it}" }) { folderName ->
                 Row(
                     modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .clickable { currentFolderPath = if (currentFolderPath.isBlank()) folderName else "$currentFolderPath/$folderName" }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (currentFolderPath.isNotBlank()) {
-                        LiqueedButton(onClick = {
-                            currentFolderPath = currentFolderPath.substringBeforeLast('/', "")
-                        }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
-                        }
-                    }
-                    Text(
-                        text = if (currentFolderPath.isBlank()) "Music" else currentFolderPath,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(folderName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            items(folderTracks, key = { "track-${it.mediaId}" }) { track ->
+                MusicFolderTrackRow(track) { audioPlayer.playLibraryFolderTrack(track, folderTracks) }
+            }
+            audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
+        }
+    } else {
+        LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { AudioScreenHeader() }
+            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = state.query, onValueChange = viewModel::setQuery,
+                        modifier = Modifier.weight(1f).tvFocusItem("podcast-search", initial = true),
+                        singleLine = true, label = { Text(stringResource(R.string.podcasts_search_label)) },
+                        placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
                     )
-                }
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (folderPaths.isEmpty()) {
-                        item {
-                            EmptyPodcastState(
-                                title = stringResource(R.string.audio_no_music),
-                                subtitle = stringResource(R.string.audio_folder_access_hint),
-                            )
-                        }
-                    }
-                    items(childFolders, key = { "music-folder-$prefix${it}" }) { folderName ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control)
-                                .clickable {
-                                    currentFolderPath = if (currentFolderPath.isBlank()) folderName
-                                        else "$currentFolderPath/$folderName"
-                                }.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(Icons.Default.ChevronRight, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary)
-                            Text(folderName, modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    items(folderTracks, key = { "track-${it.mediaId}" }) { track ->
-                        MusicFolderTrackRow(track) {
-                            audioPlayer.playLibraryFolderTrack(track, folderTracks)
-                        }
-                    }
-                    audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
-                }
-            }
-        } else {
-            if (selectedShow == null) Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = viewModel::setQuery,
-                    modifier = Modifier.weight(1f).tvFocusItem("podcast-search", initial = true),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.podcasts_search_label)) },
-                    placeholder = { Text(stringResource(R.string.podcasts_search_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
-                )
-                LiqueedButton(
-                    onClick = viewModel::search,
-                    enabled = state.query.isNotBlank() && !state.isSearching,
-                    modifier = Modifier.tvFocusItem("podcast-search-action"),
-                ) {
-                    if (state.isSearching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.White)
-                        Text(stringResource(R.string.podcasts_search), color = Color.White)
+                    LiqueedButton(onClick = viewModel::search, enabled = state.query.isNotBlank() && !state.isSearching,
+                        modifier = Modifier.tvFocusItem("podcast-search-action")) {
+                        if (state.isSearching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else { Icon(Icons.Default.Search, contentDescription = null, tint = Color.White); Text(stringResource(R.string.podcasts_search), color = Color.White) }
                     }
                 }
             }
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item { SectionHeading("Your Library", state.subscriptions.size) }
-                if (state.subscriptions.isEmpty()) {
-                    item {
-                        EmptyPodcastState(
-                            title = stringResource(R.string.podcasts_library_empty_title),
-                            subtitle = stringResource(R.string.podcasts_library_empty_hint),
-                        )
-                    }
-                } else {
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(state.subscriptions, key = { "subscription-${it.feedKey}" }) { show ->
-                                PodcastLibrarySquareCard(
-                                    show = show,
-                                    onOpen = { viewModel.openShow(show) },
-                                )
-                            }
-                        }
+            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
+            state.message?.let { item { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) } }
+            item { SectionHeading("Your Library", state.subscriptions.size) }
+            if (state.subscriptions.isEmpty()) item {
+                EmptyPodcastState(stringResource(R.string.podcasts_library_empty_title), stringResource(R.string.podcasts_library_empty_hint))
+            } else item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(state.subscriptions, key = { "subscription-${it.feedKey}" }) { show ->
+                        PodcastLibrarySquareCard(show, onOpen = { viewModel.openShow(show) })
                     }
                 }
-                if (state.history.isNotEmpty()) {
-                    item { SectionHeading("History", state.history.size) }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(state.history, key = { "history-${it.episode.episodeKey}" }) { item ->
-                                PodcastHistoryCard(item) {
-                                    audioPlayer.playPodcastEpisode(
-                                        item.episode,
-                                        item.show,
-                                        listOf(item.episode),
-                                        if (item.state.completed) 0L else item.state.positionMs,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                item { SectionHeading(stringResource(R.string.podcasts_recommended), state.results.size) }
-                if (state.results.isEmpty()) {
-                    item {
-                        EmptyPodcastState(
-                            title = stringResource(R.string.podcasts_discover),
-                            subtitle = stringResource(R.string.podcasts_discover_hint),
-                        )
-                    }
-                } else {
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(state.results, key = { "search-${it.collectionId}" }) { result ->
-                                val feedUrl = result.feedUrl
-                                PodcastSearchSquareCard(
-                                    result = result,
-                                    loading = feedUrl != null && state.busyFeedUrl == feedUrl,
-                                    onOpen = { viewModel.openSearchResult(result) },
-                                    onDismiss = { viewModel.dismissRecommendation(result) },
-                                )
-                            }
-                        }
-                    }
-                }
-                item { SectionHeading("Audiobooks", state.audiobooks.size) }
-                if (state.audiobooks.isNotEmpty()) {
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(state.audiobooks, key = { "audiobook-${it.id}" }) { book ->
-                                AudiobookRecommendationCard(
-                                    book = book,
-                                    loading = state.busyFeedUrl == book.rssUrl,
-                                    onOpen = { viewModel.openAudiobook(book) },
-                                    onDismiss = { viewModel.dismissAudiobook(book) },
-                                )
-                            }
-                        }
-                    }
-                }
-                item { SectionHeading(stringResource(R.string.podcasts_categories), 8) }
+            }
+            if (state.history.isNotEmpty()) {
+                item { SectionHeading("History", state.history.size) }
                 item {
-                    val categories = listOf(
-                        stringResource(R.string.podcast_category_technology) to "Technology",
-                        stringResource(R.string.podcast_category_comedy) to "Comedy",
-                        stringResource(R.string.podcast_category_news) to "News",
-                        stringResource(R.string.podcast_category_education) to "Education",
-                        stringResource(R.string.podcast_category_society) to "Society & Culture",
-                        stringResource(R.string.podcast_category_true_crime) to "True Crime",
-                        stringResource(R.string.podcast_category_health) to "Health",
-                        stringResource(R.string.podcast_category_business) to "Business",
-                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(categories) { (label, query) ->
-                            PodcastCategorySquareCard(label) {
-                                viewModel.recordTopicInterest(query)
-                                viewModel.setQuery(query)
-                                viewModel.search()
+                        items(state.history, key = { "history-${it.episode.episodeKey}" }) { historyItem ->
+                            PodcastHistoryCard(historyItem) {
+                                audioPlayer.playPodcastEpisode(historyItem.episode, historyItem.show, listOf(historyItem.episode),
+                                    if (historyItem.state.completed) 0L else historyItem.state.positionMs)
                             }
                         }
+                    }
+                }
+            }
+            item { SectionHeading(stringResource(R.string.podcasts_recommended), state.results.size) }
+            if (state.results.isEmpty()) item {
+                EmptyPodcastState(stringResource(R.string.podcasts_discover), stringResource(R.string.podcasts_discover_hint))
+            } else item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(state.results, key = { "search-${it.collectionId}" }) { result ->
+                        val feedUrl = result.feedUrl
+                        PodcastSearchSquareCard(result, feedUrl != null && state.busyFeedUrl == feedUrl,
+                            onOpen = { viewModel.openSearchResult(result) }, onDismiss = { viewModel.dismissRecommendation(result) })
+                    }
+                }
+            }
+            item { SectionHeading("Audiobooks", state.audiobooks.size) }
+            if (state.audiobooks.isNotEmpty()) item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(state.audiobooks, key = { "audiobook-${it.id}" }) { book ->
+                        AudiobookRecommendationCard(book, state.busyFeedUrl == book.rssUrl,
+                            onOpen = { viewModel.openAudiobook(book) }, onDismiss = { viewModel.dismissAudiobook(book) })
+                    }
+                }
+            }
+            item { SectionHeading(stringResource(R.string.podcasts_categories), 8) }
+            item {
+                val categories = listOf(
+                    stringResource(R.string.podcast_category_technology) to "Technology",
+                    stringResource(R.string.podcast_category_comedy) to "Comedy",
+                    stringResource(R.string.podcast_category_news) to "News",
+                    stringResource(R.string.podcast_category_education) to "Education",
+                    stringResource(R.string.podcast_category_society) to "Society & Culture",
+                    stringResource(R.string.podcast_category_true_crime) to "True Crime",
+                    stringResource(R.string.podcast_category_health) to "Health",
+                    stringResource(R.string.podcast_category_business) to "Business",
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(categories) { (label, query) ->
+                        PodcastCategorySquareCard(label) { viewModel.recordTopicInterest(query); viewModel.setQuery(query); viewModel.search() }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AudioScreenHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Default.Podcasts, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.audio_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AudioSectionTabs(onMusic: () -> Unit, onPodcasts: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LiqueedButton(onClick = onMusic, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.audio_music), color = Color.White) }
+        LiqueedButton(onClick = onPodcasts, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.audio_podcast), color = Color.White) }
     }
 }
 
@@ -494,123 +423,87 @@ private fun MusicFolderTrackRow(track: AudioTrackEntity, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun ColumnScope.PodcastEpisodesPanel(
+private fun LazyListScope.PodcastEpisodesPanel(
     show: PodcastEntity,
     episodes: List<PodcastEpisodeEntity>,
     episodeStates: Map<String, com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity>,
     isSubscribed: Boolean,
     loading: Boolean,
+    reverseOrder: Boolean,
+    onReverseOrder: () -> Unit,
     onBack: () -> Unit,
     onPlay: (PodcastEpisodeEntity, List<PodcastEpisodeEntity>) -> Unit,
     onFollow: () -> Unit,
     onRemove: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    var reverseOrder by remember(show.feedKey) { mutableStateOf(false) }
-    var showOptions by remember { mutableStateOf(false) }
     val orderedEpisodes = if (reverseOrder) episodes.reversed() else episodes
-    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    item {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LiqueedButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
-            }
+            LiqueedButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Spacer(Modifier.width(8.dp))
             Text(show.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(22.dp), Liqueed.Frosted)
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AsyncImage(model = show.imageUrl, contentDescription = null,
-                modifier = Modifier.size(82.dp).clip(RoundedCornerShape(18.dp)),
+    }
+    item {
+        var showOptions by remember(show.feedKey) { mutableStateOf(false) }
+        Row(modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(22.dp), Liqueed.Frosted).padding(12.dp),
+            verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(model = show.imageUrl, contentDescription = null, modifier = Modifier.size(82.dp).clip(RoundedCornerShape(18.dp)),
                 contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(show.author ?: show.title, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(show.description.ifBlank { "No description available." },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 5, overflow = TextOverflow.Ellipsis)
+                Text(show.author ?: show.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(show.description.ifBlank { "No description available." }, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
             Box {
-                IconButton(onClick = { showOptions = true }, enabled = !loading) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
-                }
+                IconButton(onClick = { showOptions = true }, enabled = !loading) { Icon(Icons.Default.MoreVert, contentDescription = "More options") }
                 DropdownMenu(expanded = showOptions, onDismissRequest = { showOptions = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (isSubscribed) "Unfollow / Remove" else "Follow") },
-                        onClick = {
-                            showOptions = false
-                            if (isSubscribed) onRemove() else onFollow()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Refresh channel") },
-                        onClick = { showOptions = false; onRefresh() },
-                    )
+                    DropdownMenuItem(text = { Text(if (isSubscribed) "Unfollow / Remove" else "Follow") },
+                        onClick = { showOptions = false; if (isSubscribed) onRemove() else onFollow() })
+                    DropdownMenuItem(text = { Text("Refresh channel") }, onClick = { showOptions = false; onRefresh() })
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+    }
+    item {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text(stringResource(R.string.podcasts_episode_count, episodes.size),
-                    style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.podcasts_episode_count, episodes.size), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (reverseOrder) "Oldest first" else "Newest first",
-                    style = MaterialTheme.typography.labelSmall,
+                Text(if (reverseOrder) "Oldest first" else "Newest first", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { reverseOrder = !reverseOrder }) {
-                    Icon(Icons.Default.Sort, contentDescription = "Reverse episode order")
-                }
-                LiqueedButton(
-                    onClick = { orderedEpisodes.firstOrNull()?.let { onPlay(it, orderedEpisodes) } },
-                    enabled = orderedEpisodes.isNotEmpty(),
-                ) {
+                IconButton(onClick = onReverseOrder) { Icon(Icons.Default.Sort, contentDescription = "Reverse episode order") }
+                LiqueedButton(onClick = { orderedEpisodes.firstOrNull()?.let { onPlay(it, orderedEpisodes) } },
+                    enabled = orderedEpisodes.isNotEmpty()) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.audio_play_all), color = Color.White)
                 }
             }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(orderedEpisodes, key = { it.episodeKey }) { episode ->
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .liqueedSurface(RoundedCornerShape(18.dp), Liqueed.Control)
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(episode.title, style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            listOfNotNull(
-                                episode.publishedMs?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) },
-                                episode.durationSec?.let { formatAudioDuration(it * 1000L) },
-                            ).joinToString(" • "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    LiqueedButton(onClick = { onPlay(episode, orderedEpisodes) }) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            if (episodeStates[episode.episodeKey]?.let { it.positionMs > 0L || it.completed } != true) {
-                                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFF9800)))
-                            }
-                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.audio_play))
-                        }
-                    }
+    }
+    items(orderedEpisodes, key = { it.episodeKey }) { episode ->
+        Row(modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(18.dp), Liqueed.Control).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(episode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(
+                    episode.publishedMs?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) },
+                    episode.durationSec?.let { formatAudioDuration(it * 1000L) },
+                ).joinToString(" • "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LiqueedButton(onClick = { onPlay(episode, orderedEpisodes) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (episodeStates[episode.episodeKey]?.let { it.positionMs > 0L || it.completed } != true)
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFF9800)))
+                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.audio_play))
                 }
             }
         }
