@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MusicNote
@@ -108,6 +107,7 @@ fun AudioPlayerScreen(
                 EmptyPlayerCard(state.connected, state.error, onBack)
             }
         } else if (landscapeLayout) {
+            val compactControlsHeight = 312.dp
             Row(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -119,7 +119,8 @@ fun AudioPlayerScreen(
                 ) {
                     PlayerInfoPanel(
                         state = state,
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 960.dp).aspectRatio(16f / 9f),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 960.dp).height(compactControlsHeight),
+                        compact = true,
                         onAddToQueue = viewModel::addCurrentToQueue,
                         onToggle = viewModel::togglePlayPause,
                         onPrevious = viewModel::skipPrevious,
@@ -136,14 +137,11 @@ fun AudioPlayerScreen(
                             contentPadding = PaddingValues(vertical = 2.dp),
                         ) {
                             items(upNext, key = { it.queueId }) { entry ->
-                                BoxWithConstraints {
-                                    QueueCard(
-                                        entry = entry,
-                                        modifier = Modifier.size(minOf(104.dp, maxHeight)),
-                                        onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
-                                        onRemove = { viewModel.removeQueueItem(entry.queueId) },
-                                    )
-                                }
+                                QueueCard(
+                                    entry = entry,
+                                    modifier = Modifier.size(compactControlsHeight / 3),
+                                    onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
+                                )
                             }
                         }
                     }
@@ -208,6 +206,7 @@ private fun PlayerArtwork(
 private fun PlayerInfoPanel(
     state: AudioPlayerUiState,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onAddToQueue: () -> Unit,
     onToggle: () -> Unit,
     onPrevious: () -> Unit,
@@ -220,25 +219,26 @@ private fun PlayerInfoPanel(
     Column(
         modifier = modifier.widthIn(max = 960.dp).fillMaxWidth()
             .liqueedSurface(RoundedCornerShape(34.dp), Liqueed.Frosted)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = if (compact) 14.dp else 18.dp, vertical = if (compact) 8.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp, Alignment.CenterVertically),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.size(42.dp))
+            Spacer(Modifier.size(if (compact) 36.dp else 42.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(state.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                Text(state.title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = listOf(state.artist, state.album).filter(String::isNotBlank).distinct().joinToString(" · ")
                 Text(subtitle, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onAddToQueue, modifier = Modifier.size(42.dp)) {
+            IconButton(onClick = onAddToQueue, modifier = Modifier.size(if (compact) 36.dp else 42.dp)) {
                 Icon(Icons.Default.Add, contentDescription = "Add to queue")
             }
         }
         Slider(
+            modifier = if (compact) Modifier.height(28.dp) else Modifier,
             value = if (state.durationMs > 0L)
                 (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
             onValueChange = { fraction ->
@@ -258,14 +258,14 @@ private fun PlayerInfoPanel(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            PlayerIconButton(onClick = onShuffle, selected = state.shuffle, description = "Shuffle") { tint ->
+            PlayerIconButton(onClick = onShuffle, selected = state.shuffle, description = "Shuffle", compact = compact) { tint ->
                 Icon(Icons.Default.Shuffle, contentDescription = null, tint = tint)
             }
-            PlayerIconButton(onClick = onPrevious, description = "Previous") { tint ->
+            PlayerIconButton(onClick = onPrevious, description = "Previous", compact = compact) { tint ->
                 Icon(Icons.Default.SkipPrevious, contentDescription = null, tint = tint)
             }
             Box(
-                Modifier.width(76.dp).height(50.dp).clip(CircleShape)
+                Modifier.width(if (compact) 64.dp else 76.dp).height(if (compact) 42.dp else 50.dp).clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onToggle),
                 contentAlignment = Alignment.Center,
             ) {
@@ -274,11 +274,11 @@ private fun PlayerInfoPanel(
                     contentDescription = stringResource(if (state.isPlaying) R.string.audio_pause else R.string.audio_play),
                     tint = Color.White, modifier = Modifier.size(30.dp))
             }
-            PlayerIconButton(onClick = onNext, description = "Next") { tint ->
+            PlayerIconButton(onClick = onNext, description = "Next", compact = compact) { tint ->
                 Icon(Icons.Default.SkipNext, contentDescription = null, tint = tint)
             }
             PlayerIconButton(onClick = onRepeat, selected = state.repeatMode != Player.REPEAT_MODE_OFF,
-                description = "Repeat") { tint ->
+                description = "Repeat", compact = compact) { tint ->
                 Icon(if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                     contentDescription = null, tint = tint)
             }
@@ -291,11 +291,12 @@ private fun PlayerIconButton(
     onClick: () -> Unit,
     selected: Boolean = false,
     description: String,
+    compact: Boolean = false,
     icon: @Composable (Color) -> Unit,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(44.dp).clip(CircleShape)
+        modifier = Modifier.size(if (compact) 36.dp else 44.dp).clip(CircleShape)
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.055f)),
     ) { icon(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
 }
@@ -349,7 +350,7 @@ private fun EmptyPlayerCard(connected: Boolean, error: String?, onBack: () -> Un
 }
 
 @Composable
-private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -379,14 +380,6 @@ private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onC
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(
-            onClick = onRemove,
-            modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
-                .background(Color.Black.copy(alpha = 0.48f), CircleShape),
-        ) {
-            Icon(Icons.Default.Delete, contentDescription = "Remove from queue",
-                modifier = Modifier.size(15.dp), tint = Color.White)
-        }
     }
 }
 
