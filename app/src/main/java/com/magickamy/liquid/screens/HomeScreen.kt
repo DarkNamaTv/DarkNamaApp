@@ -183,16 +183,20 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
         // Room for the slider on a phone: the screen minus status bar, header and gaps.
         val landscape = maxWidth >= 560.dp
         val headerHeight = if (landscape) 62.dp else 104.dp
-        val heroRoom = maxHeight - statusTop - headerHeight - 28.dp
+        val topReduction = if (!isTv && landscape) 25.dp else 0.dp
+        val heroRoom = maxHeight - statusTop + topReduction - headerHeight - 28.dp
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = (if (isTv) 16.dp else 6.dp) + statusTop, bottom = 40.dp),
+            contentPadding = PaddingValues(
+                top = (if (isTv) 16.dp else 6.dp) + statusTop - topReduction,
+                bottom = 40.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 8.dp)
         ) {
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
             item(key = "home-hero") {
                 Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
-                    if ((isTv || landscape) && audioState.isPlaying && !audioState.artworkUri.isNullOrBlank()) {
+                    if ((isTv || landscape) && (if (isTv) audioState.isPlaying else audioState.currentMediaId != null) && !audioState.artworkUri.isNullOrBlank()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             AudioArtworkGlowPanel(
@@ -200,6 +204,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                                 isPlaying = audioState.isPlaying,
                                 onToggle = audioPlayer::togglePlayPause,
                                 onOpen = { navController.navigate(AppScreens.AudioPlayer.route) },
+                                buttonInsideArtwork = !isTv,
                                 modifier = Modifier.width(bannerHeight),
                             )
                             Box(Modifier.weight(1f).onSizeChanged { size ->
@@ -804,11 +809,33 @@ private fun LibraryTile(app: LauncherApp, modifier: Modifier, onClick: () -> Uni
 
 
 @Composable
+private fun AudioArtworkPlayButton(
+    isPlaying: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onToggle,
+        modifier = modifier.size(42.dp).clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.48f))
+            .tvFocusItem("home-audio-play-pause"),
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            contentDescription = stringResource(if (isPlaying) R.string.audio_pause else R.string.audio_play),
+            tint = Color.White,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
 private fun AudioArtworkGlowPanel(
     artworkUri: String,
     isPlaying: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
+    buttonInsideArtwork: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "audio-art-glow")
@@ -821,7 +848,7 @@ private fun AudioArtworkGlowPanel(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (buttonInsideArtwork) 0.dp else 8.dp),
     ) {
         Box(
             modifier = Modifier.fillMaxWidth().aspectRatio(1f)
@@ -845,19 +872,10 @@ private fun AudioArtworkGlowPanel(
                 drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, size.height))
                 drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, size.height))
             }
+            if (buttonInsideArtwork) {
+                AudioArtworkPlayButton(isPlaying, onToggle, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
+            }
         }
-        IconButton(
-            onClick = onToggle,
-            modifier = Modifier.size(42.dp).clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.14f))
-                .tvFocusItem("home-audio-play-pause"),
-        ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = stringResource(if (isPlaying) R.string.audio_pause else R.string.audio_play),
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        if (!buttonInsideArtwork) AudioArtworkPlayButton(isPlaying, onToggle)
     }
 }
