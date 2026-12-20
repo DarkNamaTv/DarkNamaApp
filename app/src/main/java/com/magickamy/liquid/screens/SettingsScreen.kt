@@ -351,6 +351,7 @@ fun SettingsScreen(
                 summary = stringResource(when (HomeSettings.bannerSource(context)) {
                     HomeSettings.BannerSource.LATEST -> R.string.banner_source_latest
                     HomeSettings.BannerSource.YOUTUBE_SUGGESTED -> R.string.banner_source_youtube
+                    HomeSettings.BannerSource.YOUTUBE_MUSIC -> R.string.banner_source_youtube_music
                     HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS -> R.string.banner_source_subs
                 }),
                 onClick = { showBannerSource = true },

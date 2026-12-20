@@ -435,6 +435,7 @@
     <string name="settings_banner_source_title">Home slider source</string>
     <string name="banner_source_latest">Latest releases (Liquid)</string>
     <string name="banner_source_youtube">YouTube · suggested for you</string>
+    <string name="banner_source_youtube_music">YouTube Music · popular music</string>
     <string name="banner_source_subs">YouTube · your subscriptions</string>
     <string name="banner_source_googletv">Google TV suggestions (not available)</string>
     <string name="banner_source_note">Android doesn\'t let apps read Google TV\'s or SmartTube\'s own suggestions, so YouTube banners come from your Google account through YouTube\'s official API and play in SmartTube.</string>

@@ -54,11 +54,16 @@ object YouTubeFeed {
         .connectTimeout(10, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
 
     @Volatile private var trendingCache: Pair<Long, List<YouTubeVideo>>? = null
+    @Volatile private var musicCache: Pair<Long, List<YouTubeVideo>>? = null
     @Volatile private var subsCache: Pair<Long, List<YouTubeVideo>>? = null
 
     /** What's popular right now in your region (YouTube's "most popular" chart). */
     suspend fun trending(context: Context): List<YouTubeVideo> =
         persisted(context, "yt_trending") { fetchTrending(context) }
+
+    /** Popular music videos from YouTube's Music category (category ID 10). */
+    suspend fun music(context: Context): List<YouTubeVideo> =
+        persisted(context, "yt_music") { fetchMusic(context) }
 
     /** The newest uploads from channels you subscribe to. */
     suspend fun subscriptions(context: Context): List<YouTubeVideo> =
@@ -107,6 +112,17 @@ object YouTubeFeed {
             ?: get("$API/videos?part=snippet&chart=mostPopular&maxResults=24&regionCode=US", token)
         val list = body?.let { parseVideos(it, idFromItem = { item -> item.optString("id") }) } ?: emptyList()
         if (list.isNotEmpty()) trendingCache = System.currentTimeMillis() to list
+        list
+    }
+
+    private suspend fun fetchMusic(context: Context): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+        musicCache?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return@withContext it.second }
+        val token = GoogleAuth.youtubeAccessToken(context) ?: return@withContext emptyList()
+        val region = Locale.getDefault().country.ifBlank { "US" }
+        val body = get("$API/videos?part=snippet&chart=mostPopular&videoCategoryId=10&maxResults=24&regionCode=$region", token)
+            ?: get("$API/videos?part=snippet&chart=mostPopular&videoCategoryId=10&maxResults=24&regionCode=US", token)
+        val list = body?.let { parseVideos(it, idFromItem = { item -> item.optString("id") }) } ?: emptyList()
+        if (list.isNotEmpty()) musicCache = System.currentTimeMillis() to list
         list
     }
 
@@ -183,12 +199,13 @@ object YouTubeFeed {
 
     fun clearLocalData(context: Context) {
         OfflineCache.init(context)
-        listOf("yt_trending", "yt_subscriptions").forEach { name ->
+        listOf("yt_trending", "yt_music", "yt_subscriptions").forEach { name ->
             OfflineCache.delete(OfflineCache.key(name))
             OfflineCache.delete(OfflineCache.key("${name}_cached_at"))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("recent").apply()
         trendingCache = null
+        musicCache = null
         subsCache = null
     }
 

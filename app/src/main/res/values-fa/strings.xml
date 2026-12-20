@@ -435,6 +435,7 @@
     <string name="settings_banner_source_title">منبع اسلایدر خانه</string>
     <string name="banner_source_latest">تازه‌ترین‌ها (Liquid)</string>
     <string name="banner_source_youtube">یوتیوب · پیشنهادها برای شما</string>
+    <string name="banner_source_youtube_music">یوتیوب موزیک · موسیقی‌های محبوب</string>
     <string name="banner_source_subs">یوتیوب · اشتراک‌های شما</string>
     <string name="banner_source_googletv">پیشنهادهای Google TV (در دسترس نیست)</string>
     <string name="banner_source_note">اندروید اجازه نمی‌دهد برنامه‌ها پیشنهادهای Google TV یا اسمارت‌تیوب را بخوانند؛ بنابراین بنرهای یوتیوب از حساب گوگل شما و از طریق API رسمی یوتیوب می‌آیند و در اسمارت‌تیوب پخش می‌شوند.</string>

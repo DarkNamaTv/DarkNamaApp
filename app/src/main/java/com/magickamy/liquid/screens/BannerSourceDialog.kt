@@ -73,6 +73,7 @@ fun BannerSourceDialog(onDismiss: () -> Unit) {
                     fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Option(HomeSettings.BannerSource.LATEST, R.string.banner_source_latest, false)
                 Option(HomeSettings.BannerSource.YOUTUBE_SUGGESTED, R.string.banner_source_youtube, true)
+                Option(HomeSettings.BannerSource.YOUTUBE_MUSIC, R.string.banner_source_youtube_music, true)
                 Option(HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS, R.string.banner_source_subs, true)
                 // Google TV's own suggestions cannot be read by other apps (Android keeps them private).
                 Text("○  " + stringResource(R.string.banner_source_googletv), color = Color.White.copy(alpha = 0.35f),

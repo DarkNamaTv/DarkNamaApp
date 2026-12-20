@@ -53,6 +53,8 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
                 com.magickamy.liquid.utils.HomeSettings.BannerSource.LATEST -> emptyList()
                 com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUGGESTED ->
                     com.magickamy.liquid.utils.YouTubeFeed.trending(app)
+                com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_MUSIC ->
+                    com.magickamy.liquid.utils.YouTubeFeed.music(app)
                 com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS ->
                     com.magickamy.liquid.utils.YouTubeFeed.subscriptions(app)
             }.take(8).map { HomeSlide.VideoSlide(it) }
