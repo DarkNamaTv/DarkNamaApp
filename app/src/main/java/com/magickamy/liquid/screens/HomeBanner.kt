@@ -86,7 +86,8 @@ fun HomeBanner(
     navController: NavController?,
     viewModel: HomeBannerViewModel = viewModel(),
     /** Space the slider may use (phones); the slider keeps the artwork's 16:9 shape within it. */
-    maxHeight: androidx.compose.ui.unit.Dp? = null
+    maxHeight: androidx.compose.ui.unit.Dp? = null,
+    onHeroHeightChanged: ((Dp) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
@@ -95,7 +96,7 @@ fun HomeBanner(
     LaunchedEffect(HomeSettings.changes) { viewModel.refreshHero() }
     if (isTv || liquid) {
         // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
-        TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, onOpen = { slide ->
+        TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, onHeroHeightChanged = onHeroHeightChanged, onOpen = { slide ->
             when (slide) {
                 is HomeSlide.MovieSlide -> {
                     StorageUtils.saveMovieToFile(context, slide.movie)
@@ -264,6 +265,7 @@ private fun TvHomeBanner(
     viewModel: HomeBannerViewModel,
     touch: Boolean = false,
     maxHeight: androidx.compose.ui.unit.Dp? = null,
+    onHeroHeightChanged: ((Dp) -> Unit)? = null,
     onOpen: (HomeSlide) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -278,9 +280,10 @@ private fun TvHomeBanner(
         val headroom = if (liquid) (if (touch) 20.dp else 48.dp) else 0.dp
         val height = if (liquid && touch) {
             val ratioHeight = maxWidth * (9f / 16f)
-            (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom) else ratioHeight).coerceAtLeast(140.dp)
+            (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom - 28.dp) else ratioHeight).coerceAtLeast(140.dp)
         } else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
         else (maxWidth - padding * 2) * (7f / 16f)
+        LaunchedEffect(height) { onHeroHeightChanged?.invoke(height) }
         val denseHero = compact || height < 260.dp
         val edgeFadeWidth = maxWidth * 0.12f
         when {

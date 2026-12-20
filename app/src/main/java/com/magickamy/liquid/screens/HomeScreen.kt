@@ -85,9 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -143,7 +141,6 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val audioPlayer: AudioPlayerViewModel = viewModel()
     val audioState by audioPlayer.state.collectAsState()
     var bannerHeight by remember { mutableStateOf(190.dp) }
-    val density = LocalDensity.current
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
@@ -207,11 +204,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                                 buttonInsideArtwork = !isTv,
                                 modifier = Modifier.width(bannerHeight),
                             )
-                            Box(Modifier.weight(1f).onSizeChanged { size ->
-                                val measuredHeight = with(density) { size.height.toDp() }
-                                if (measuredHeight != bannerHeight) bannerHeight = measuredHeight
-                            }) {
-                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                            Box(Modifier.weight(1f)) {
+                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it })
                             }
                         }
                     } else {
@@ -838,13 +832,6 @@ private fun AudioArtworkGlowPanel(
     buttonInsideArtwork: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "audio-art-glow")
-    val pulse by transition.animateFloat(
-        initialValue = 0.18f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
-        label = "audio-art-glow-pulse",
-    )
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -864,14 +851,6 @@ private fun AudioArtworkGlowPanel(
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
             ))
-            Canvas(Modifier.fillMaxSize()) {
-                val radius = size.minDimension * 0.34f
-                val glow = 0.12f + pulse * 0.24f
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, 0f))
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, 0f))
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, size.height))
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, size.height))
-            }
             if (buttonInsideArtwork) {
                 AudioArtworkPlayButton(isPlaying, onToggle, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
             }
