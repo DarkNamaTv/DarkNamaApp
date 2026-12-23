@@ -9,16 +9,24 @@ import android.view.WindowManager
 object DeviceUtils {
     /** Some Android TV boxes advertise Leanback but report a non-TV UI mode. */
     fun isTv(context: Context): Boolean {
+        val configurationMode = context.resources.configuration.uiMode
+        // Called from composition by every poster card, so the system-service lookups are
+        // remembered until the configuration's UI mode changes (dock, car mode).
+        val known = lastCheck
+        if (known != null && known.first == configurationMode) return known.second
         val currentMode = (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)
             ?.currentModeType ?: Configuration.UI_MODE_TYPE_UNDEFINED
         val features = context.packageManager
         return isTvEnvironment(
-            context.resources.configuration.uiMode,
+            configurationMode,
             currentMode,
             features.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
             features.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
-        )
+        ).also { lastCheck = configurationMode to it }
     }
+
+    @Volatile
+    private var lastCheck: Pair<Int, Boolean>? = null
 
     /** Separate the decision from Android services so TV and phone cases can be unit tested. */
     internal fun isTvEnvironment(
