@@ -1,5 +1,6 @@
 package com.magickamy.liquid.ui.theme
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -167,6 +168,11 @@ fun Modifier.liqueedSurface(
         val blurEffect = if (sampling && refraction == null && blurPx > 0f)
             BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
 
+        // A new effect is needed only when the sampled bounds change. Surfaces away from the
+        // backdrop's edges keep the same bounds while scrolling, so the effect is reused.
+        var lensBounds: Rect? = null
+        var lensEffect: androidx.compose.ui.graphics.RenderEffect? = null
+
         onDrawWithContent {
             val contentScope = this
             if (renderLayer != null && stageLayer != null && backdrop != null) {
@@ -197,23 +203,28 @@ fun Modifier.liqueedSurface(
                             minOf(backdropInLayer.x + source.size.width, paddedSize.width.toFloat()) - 0.5f,
                             minOf(backdropInLayer.y + source.size.height, paddedSize.height.toFloat()) - 0.5f,
                         )
-                        renderLayer.renderEffect = refraction.createEffect(
-                            originX = margin.toFloat(),
-                            originY = margin.toFloat(),
-                            width = size.width,
-                            height = size.height,
-                            cornerRadius = cornerPx,
-                            refractionPx = refractionPx,
-                            chromaticPx = (t.chromaticAberration * minOf(size.width, size.height) * 0.10f).coerceAtMost(2.5f),
-                            opticalThickness = t.opticalThickness,
-                            perimeterLens = t.perimeterLensStrength,
-                            swirl = t.swirl,
-                            edgeBandPx = (minOf(size.width, size.height) * 0.36f).coerceAtLeast(12f),
-                            sampleMinX = sampleMin.x,
-                            sampleMinY = sampleMin.y,
-                            sampleMaxX = sampleMax.x,
-                            sampleMaxY = sampleMax.y,
-                        )
+                        val bounds = Rect(sampleMin, sampleMax)
+                        if (lensEffect == null || bounds != lensBounds) {
+                            lensBounds = bounds
+                            lensEffect = refraction.createEffect(
+                                originX = margin.toFloat(),
+                                originY = margin.toFloat(),
+                                width = size.width,
+                                height = size.height,
+                                cornerRadius = cornerPx,
+                                refractionPx = refractionPx,
+                                chromaticPx = (t.chromaticAberration * minOf(size.width, size.height) * 0.10f).coerceAtMost(2.5f),
+                                opticalThickness = t.opticalThickness,
+                                perimeterLens = t.perimeterLensStrength,
+                                swirl = t.swirl,
+                                edgeBandPx = (minOf(size.width, size.height) * 0.36f).coerceAtLeast(12f),
+                                sampleMinX = sampleMin.x,
+                                sampleMinY = sampleMin.y,
+                                sampleMaxX = sampleMax.x,
+                                sampleMaxY = sampleMax.y,
+                            )
+                        }
+                        renderLayer.renderEffect = lensEffect
                     } else {
                         renderLayer.renderEffect = blurEffect
                     }
