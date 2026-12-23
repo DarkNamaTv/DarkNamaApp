@@ -330,18 +330,18 @@ private fun StyleBackdrop(style: VisualStyle, content: @Composable () -> Unit) {
             lerp(colors.background, colors.secondary, 0.12f), colors.background))
     )) {
         if (canBlur) {
-            val glow = if (style == VisualStyle.NEON_GLASS) {
-                val transition = rememberInfiniteTransition(label = "neonBackdrop")
-                val alpha by transition.animateFloat(0.12f, 0.26f,
+            // Read the pulse only in the draw phase: no recomposition on each frame.
+            val pulse = if (style == VisualStyle.NEON_GLASS) {
+                rememberInfiniteTransition(label = "neonBackdrop").animateFloat(0.12f, 0.26f,
                     animationSpec = infiniteRepeatable(tween(3200), RepeatMode.Reverse),
                     label = "neonGlow")
-                alpha
-            } else 0.12f
-            Box(Modifier.matchParentSize().blur(28.dp).background(
-                Brush.radialGradient(listOf(colors.primary.copy(alpha = glow),
+            } else null
+            Box(Modifier.matchParentSize().blur(28.dp).drawBehind {
+                val glow = pulse?.value ?: 0.12f
+                drawRect(Brush.radialGradient(listOf(colors.primary.copy(alpha = glow),
                     colors.secondary.copy(alpha = glow / 2), Color.Transparent),
-                    center = Offset(250f, 400f), radius = 900f)
-            ))
+                    center = Offset(250f, 400f), radius = 900f))
+            })
         }
         content()
     }

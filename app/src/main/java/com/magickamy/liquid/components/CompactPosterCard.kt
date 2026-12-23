@@ -118,19 +118,13 @@ fun CompactPosterCard(
 /** Placeholder shares the same poster ratio, padding and text dimensions as the real card. */
 @Composable
 fun CompactPosterPlaceholder(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "posterShimmer")
-    val offset by transition.animateFloat(-280f, 280f,
-        infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "posterGradient")
-    val colors = MaterialTheme.colorScheme
-    val brush = Brush.linearGradient(listOf(colors.surfaceVariant,
-        colors.onSurface.copy(alpha = 0.16f), colors.surfaceVariant),
-        start = Offset(offset, 0f), end = Offset(offset + 220f, 240f))
+    val shimmer = shimmerFill(travel = 280f, bandWidth = 220f, bandHeight = 240f)
     GlassCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(8.dp)).background(brush))
-            Spacer(Modifier.fillMaxWidth(0.85f).height(14.dp).background(brush))
-            Spacer(Modifier.fillMaxWidth(0.45f).height(12.dp).background(brush))
+                .clip(RoundedCornerShape(8.dp)).then(shimmer))
+            Spacer(Modifier.fillMaxWidth(0.85f).height(14.dp).then(shimmer))
+            Spacer(Modifier.fillMaxWidth(0.45f).height(12.dp).then(shimmer))
         }
     }
 }

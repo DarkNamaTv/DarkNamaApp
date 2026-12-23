@@ -1,5 +1,6 @@
 package com.magickamy.liquid.screens
 
+import com.magickamy.liquid.components.shimmerFill
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -379,15 +380,9 @@ private fun TvHomeBanner(
 
 @Composable
 private fun BannerShimmer(height: Dp, horizontalPadding: Dp) {
-    val scheme = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "bannerShimmer")
-    val offset by transition.animateFloat(-350f, 350f,
-        infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "gradient")
+    val shimmer = shimmerFill(travel = 350f, bandWidth = 340f, bandHeight = 320f)
     Box(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)
-        .height(height).clip(RoundedCornerShape(18.dp))
-        .background(Brush.linearGradient(listOf(scheme.surfaceVariant,
-            scheme.onSurface.copy(alpha = 0.16f), scheme.surfaceVariant),
-            start = Offset(offset, 0f), end = Offset(offset + 340f, 320f))))
+        .height(height).clip(RoundedCornerShape(18.dp)).then(shimmer))
 }
 
 /** The small type label on a slide: Movies, Series or YouTube. */
