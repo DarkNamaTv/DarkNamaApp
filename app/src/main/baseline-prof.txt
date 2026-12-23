@@ -1,0 +1,4 @@
+# Ahead-of-time compile the app's own code at install, so first launch and first scroll
+# are not interpreted. Replace with a generated profile once one is recorded on a device.
+HSPLcom/magickamy/liquid/**->**(**)**
+Lcom/magickamy/liquid/**;
