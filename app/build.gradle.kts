@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 /**
@@ -45,11 +46,11 @@ val resolvedVersionCode: Int = (project.findProperty("appVersionCode") as String
     }
 
 android {
-    namespace = "com.dark.darknama"
+    namespace = "com.magickamy.liquid"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dark.darknama"
+        applicationId = "com.magickamy.liquid"
         // Supported Android versions: Android 8.0 (API 24) and higher
         // Android 7.0 (API 23) and earlier are not supported
         minSdk = 24
@@ -61,6 +62,13 @@ android {
         
         // Add memory management options
         multiDexEnabled = true
+
+        // Google sign-in for the launcher profile (OAuth "TVs and Limited Input devices" client).
+        // Supplied by the build environment (GitHub Actions secrets); empty disables sign-in.
+        buildConfigField("String", "GOOGLE_CLIENT_ID",
+            "\"${System.getenv("GOOGLE_CLIENT_ID") ?: ""}\"")
+        buildConfigField("String", "GOOGLE_CLIENT_SECRET",
+            "\"${System.getenv("GOOGLE_CLIENT_SECRET") ?: ""}\"")
     }
     
     buildFeatures {
@@ -83,22 +91,23 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_PLAY", "false")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_PLAY", "true")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Move keystoreProperties declaration to correct scope
-            val keystorePropertiesFile = rootProject.file("key.properties")
-            val keystoreProperties = Properties()
-            if (keystorePropertiesFile.exists()) {
-                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-            }
-            val storeFilePath = keystoreProperties.getProperty("storeFile") ?: "keystore/debug.keystore"
-            signingConfig = if (file(storeFilePath).exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -115,8 +124,10 @@ android {
     applicationVariants.all {
         outputs.all {
             val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            if (buildType.name == "release") {
+            if (buildType.name == "release" && flavorName == "full") {
                 output.outputFileName = "app-universal-release.apk"
+            } else if (buildType.name == "release" && flavorName == "play") {
+                output.outputFileName = "app-play-release.apk"
             }
         }
     }
@@ -160,9 +171,41 @@ android {
     }
 }
 
+// Validate signing only when a release task is actually requested.
+// Debug builds and unit tests must remain independent of release credentials.
+gradle.taskGraph.whenReady {
+    val appReleaseTasks = allTasks.filter {
+        it.project == project && it.name.contains("Release", ignoreCase = true)
+    }
+    if (appReleaseTasks.isNotEmpty()) {
+        val propertiesFile = rootProject.file("key.properties")
+        val properties = Properties()
+        if (propertiesFile.isFile) {
+            properties.load(FileInputStream(propertiesFile))
+        }
+        val required = listOf("storeFile", "storePassword", "keyPassword", "keyAlias")
+        val missing = required.filter { properties.getProperty(it).isNullOrBlank() }
+        if (!propertiesFile.isFile || missing.isNotEmpty()) {
+            throw GradleException(
+                "Release signing is not configured. Missing key.properties values: " +
+                    missing.joinToString().ifBlank { "key.properties file" }
+            )
+        }
+        val keystore = project.file(properties.getProperty("storeFile")!!)
+        if (!keystore.isFile) {
+            throw GradleException("Release keystore not found: ${keystore.absolutePath}")
+        }
+    }
+}
+
 dependencies {
 
     implementation(libs.androidx.core.ktx)
+    implementation("com.google.android.gms:play-services-auth:21.6.0")
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
@@ -175,9 +218,16 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.accompanist.systemuicontroller)
     implementation(libs.coil.compose)
+    // Applies the Compose baseline profiles at install so the UI is not interpreted/JIT-compiled cold.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // On-device subject cut-out for the Liquid Glass hero banner (via Google Play services).
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // On-device OCR for glyph-shaped poster text extraction.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     
     // ExoPlayer for video playback
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
@@ -200,7 +250,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20240303")
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)

@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DarkNama"
+rootProject.name = "Liquid"
 include(":app")

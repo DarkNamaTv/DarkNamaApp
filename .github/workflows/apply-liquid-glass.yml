@@ -1,0 +1,27 @@
+name: Apply Liquid Glass theme
+
+# One-time helper: applies darknama-liquid-glass.patch to this repo and commits it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply patch
+        run: |
+          git apply --index darknama-liquid-glass.patch
+          git rm -q darknama-liquid-glass.patch
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Liquid Glass theme: wallpaper, blur and transparency"
+          git push
+

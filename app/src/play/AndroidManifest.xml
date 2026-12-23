@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" tools:node="remove" />
+    <queries>
+        <package android:name="com.google.android.youtube" />
+        <package android:name="org.smarttube.stable" tools:node="remove" />
+        <package android:name="org.smarttube.beta" tools:node="remove" />
+        <package android:name="app.smarttube.fdroid" tools:node="remove" />
+        <package android:name="com.teamsmart.videomanager.tv" tools:node="remove" />
+        <package android:name="com.liskovsoft.smarttubetv.beta" tools:node="remove" />
+        <package android:name="com.google.android.apps.bard" tools:node="remove" />
+    </queries>
+    <application
+        android:usesCleartextTraffic="false"
+        tools:replace="android:usesCleartextTraffic">
+        <service android:name=".HomeButtonService" tools:node="remove" />
+        <activity android:name=".VideoPlayerActivity" tools:node="remove" />
+    </application>
+</manifest>
