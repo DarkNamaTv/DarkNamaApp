@@ -1,5 +1,6 @@
 package com.magickamy.liquid.navigation
 
+import com.magickamy.liquid.audio.collectNowPlaying
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -166,7 +167,7 @@ fun SidebarNavigation(
 @Composable
 private fun MiniAudioRailCapsule() {
     val player: AudioPlayerViewModel = viewModel()
-    val state by player.state.collectAsState()
+    val state by player.collectNowPlaying()
     if (state.currentMediaId == null) return
     Row(
         modifier = Modifier.width(96.dp).padding(horizontal = 4.dp)

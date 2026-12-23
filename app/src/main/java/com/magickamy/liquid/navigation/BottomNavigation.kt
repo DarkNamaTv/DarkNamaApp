@@ -1,5 +1,6 @@
 package com.magickamy.liquid.navigation
 
+import com.magickamy.liquid.audio.collectNowPlaying
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -144,7 +145,7 @@ fun BottomNavigationBar(navController: NavController) {
 fun MiniAudioCapsule(navController: NavController) {
     val entry by navController.currentBackStackEntryAsState()
     val player: AudioPlayerViewModel = viewModel()
-    val state by player.state.collectAsState()
+    val state by player.collectNowPlaying()
     if (state.currentMediaId == null || entry?.destination?.route == AppScreens.AudioPlayer.route) return
 
     Row(

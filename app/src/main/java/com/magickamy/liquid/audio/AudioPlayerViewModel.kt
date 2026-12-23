@@ -73,6 +73,8 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var pendingStart: Pair<String?, Boolean>? = null
     private var repeatFolderOnConnect = false
     private var lastPersistedEpisodeKey: String? = null
+    private var lastSavedMediaId: String? = null
+    private var lastPositionSavedAtMs = 0L
     private var lastPersistedAtMs: Long = 0L
     private val _state = MutableStateFlow(AudioPlayerUiState())
     val state: StateFlow<AudioPlayerUiState> = _state.asStateFlow()
@@ -460,11 +462,18 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
         if (item != null) {
-            preferences.edit()
-                .putString("current_media_id", item.mediaId)
-                .putLong("position_ms", position)
-                .apply()
             val now = System.currentTimeMillis()
+            // While playing, the position changes on every poll. Write it on a track change,
+            // on pause, or every 2 s, instead of rewriting the preferences file twice a second.
+            if (forceProgressSave || !player.isPlaying || item.mediaId != lastSavedMediaId ||
+                now - lastPositionSavedAtMs >= 2_000L) {
+                lastSavedMediaId = item.mediaId
+                lastPositionSavedAtMs = now
+                preferences.edit()
+                    .putString("current_media_id", item.mediaId)
+                    .putLong("position_ms", position)
+                    .apply()
+            }
             if (item.mediaId != lastPersistedEpisodeKey || forceProgressSave || now - lastPersistedAtMs >= 5_000L) {
                 lastPersistedEpisodeKey = item.mediaId
                 lastPersistedAtMs = now

@@ -122,15 +122,24 @@ fun PodcastsScreen(
             )
         }
     } else if (section == AudioSection.MUSIC) {
-        val music = audioState.library.filter { it.sourceType == "MUSIC" }
-        val folderPaths = music.map { (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') }.distinct()
         val prefix = if (currentFolderPath.isBlank()) "" else "$currentFolderPath/"
-        val childFolders = folderPaths.mapNotNull { path ->
-            if (!path.startsWith(prefix) || path == currentFolderPath) null
-            else path.removePrefix(prefix).substringBefore('/').takeIf(String::isNotBlank)
-        }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-        val folderTracks = music.filter { (audioState.folderByMediaId[it.mediaId] ?: "Music").trim('/') == currentFolderPath }
-            .sortedBy { it.title.lowercase() }
+        // Scanning the whole library is remembered: playback progress recomposes this screen twice a second.
+        val library = audioState.library
+        val folders = audioState.folderByMediaId
+        val music = remember(library) { library.filter { it.sourceType == "MUSIC" } }
+        val folderPaths = remember(music, folders) {
+            music.map { (folders[it.mediaId] ?: "Music").trim('/') }.distinct()
+        }
+        val childFolders = remember(folderPaths, currentFolderPath) {
+            folderPaths.mapNotNull { path ->
+                if (!path.startsWith(prefix) || path == currentFolderPath) null
+                else path.removePrefix(prefix).substringBefore('/').takeIf(String::isNotBlank)
+            }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+        }
+        val folderTracks = remember(music, folders, currentFolderPath) {
+            music.filter { (folders[it.mediaId] ?: "Music").trim('/') == currentFolderPath }
+                .sortedBy { it.title.lowercase() }
+        }
         LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { AudioScreenHeader() }
             item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }

@@ -1,5 +1,6 @@
 package com.magickamy.liquid.screens
 
+import com.magickamy.liquid.audio.collectNowPlaying
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -139,7 +140,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     var showLibrary by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val audioPlayer: AudioPlayerViewModel = viewModel()
-    val audioState by audioPlayer.state.collectAsState()
+    val audioState by audioPlayer.collectNowPlaying()
     var bannerHeight by remember { mutableStateOf(190.dp) }
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
