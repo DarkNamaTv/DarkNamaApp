@@ -126,7 +126,7 @@ fun MoviesScreen(
     if (DeviceUtils.isTv(LocalContext.current)) {
         val sortFocus = remember { FocusRequester() }
         val headerFocus = remember { FocusRequester() }
-        val displayMovies = movies.distinctBy { it.id }
+        val displayMovies = remember(movies) { movies.distinctBy { it.id } }
         TvPosterGrid(
             screenKey = "movies", posters = displayMovies, key = { "movie:${it.id}" },
             headerDownFocus = sortFocus,
@@ -276,7 +276,7 @@ fun MovieGrid(
     navController: NavController? = null,
     header: @Composable () -> Unit = {}
 ) {
-    val moviesList = movies.distinctBy { it.id }
+    val moviesList = remember(movies) { movies.distinctBy { it.id } }
     val context = LocalContext.current
     
     val columns = DeviceUtils.getGridColumns(LocalContext.current)

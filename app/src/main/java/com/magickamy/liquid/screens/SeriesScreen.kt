@@ -108,7 +108,7 @@ fun SeriesScreen(
         val context = LocalContext.current
         val sortFocus = remember { FocusRequester() }
         val headerFocus = remember { FocusRequester() }
-        val displaySeries = series.distinctBy { it.id }
+        val displaySeries = remember(series) { series.distinctBy { it.id } }
         TvPosterGrid(
             screenKey = "series", posters = displaySeries, key = { "series:${it.id}" },
             headerDownFocus = sortFocus,
@@ -230,7 +230,7 @@ fun SeriesGrid(
     navController: NavController? = null,
     header: @Composable () -> Unit = {}
 ) {
-    val seriesList = series.distinctBy { it.id }
+    val seriesList = remember(series) { series.distinctBy { it.id } }
     val context = LocalContext.current
     
     val columns = DeviceUtils.getGridColumns(LocalContext.current)

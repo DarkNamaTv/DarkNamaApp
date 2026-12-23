@@ -61,7 +61,8 @@ internal fun TvSearchResultsContent(viewModel: SearchViewModel,
     val state = rememberLazyGridState()
     val scrollSpace = rememberTvFocusScrollSpace()
     val submitFocus = remember { FocusRequester() }
-    val posters = viewModel.searchResults.distinctBy { "${it.type}:${it.id}" }
+    val results = viewModel.searchResults
+    val posters = remember(results) { results.distinctBy { "${it.type}:${it.id}" } }
     val columns = DeviceUtils.getGridColumns(context)
     val scope = rememberCoroutineScope()
     val tracker = remember { TvGridRowTracker(scope) }

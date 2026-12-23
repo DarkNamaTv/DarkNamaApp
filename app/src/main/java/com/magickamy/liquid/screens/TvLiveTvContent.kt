@@ -72,7 +72,8 @@ internal fun TvLiveTvContent(
 ) {
     val state = rememberLazyGridState()
     val scrollSpace = rememberTvFocusScrollSpace()
-    val channels = viewModel.channels.distinctBy { it.favoriteKey }
+    val allChannels = viewModel.channels
+    val channels = remember(allChannels) { allChannels.distinctBy { it.favoriteKey } }
     val columns = DeviceUtils.getGridColumns(context)
     val headerFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()

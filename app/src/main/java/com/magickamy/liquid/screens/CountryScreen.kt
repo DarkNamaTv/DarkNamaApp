@@ -114,7 +114,7 @@ fun CountryScreen(
     if (DeviceUtils.isTv(LocalContext.current)) {
         val context = LocalContext.current
         LaunchedEffect(viewModel) { viewModel.loadGenres() }
-        val displayPosters = posters.distinctBy { "${it.type}:${it.id}" }
+        val displayPosters = remember(posters) { posters.distinctBy { "${it.type}:${it.id}" } }
         TvPosterGrid(
             screenKey = "country-$countryId", hasPinnedHeader = false, posters = displayPosters,
             key = { "${it.type}:${it.id}" },
@@ -357,7 +357,7 @@ fun CountryPosterGrid(
     navController: NavController? = null,
     header: @Composable () -> Unit = {}
 ) {
-    val postersList = posters.distinctBy { "${it.type}:${it.id}" }
+    val postersList = remember(posters) { posters.distinctBy { "${it.type}:${it.id}" } }
     val context = LocalContext.current
     
     val columns = DeviceUtils.getGridColumns(LocalContext.current)
